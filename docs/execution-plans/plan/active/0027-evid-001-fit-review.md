@@ -1,0 +1,157 @@
+---
+id: '0027'
+rules: [EVID-001, GOV-002, GOV-003, GOV-004, GOV-006, QUAL-001, SCOPE-001, SCOPE-002, COST-001]
+scope_paths:
+  - proposals/0027/**
+  - scripts/evidence_report.py
+  - scripts/check_activation.py
+  - tests/governance/**
+  - docs/records/**
+  - docs/diagrams/governance_controls.svg
+  - docs/bootstrapper_tech_debt_tracker.md
+  - docs/execution-plans/handover.md
+  - README.md
+  # applied by the owner from proposals/0027/
+  - governance/rules.yaml
+  - governance/thresholds.yaml
+  - governance/README.md
+  - .claude/settings.json
+  - .github/workflows/governance.yml
+  - .github/workflows/ai-review.yml
+  - .github/workflows/scheduled-scans.yml
+  - AGENTS.md
+  - docs/bootstrap-implementation/project_governance.md
+  - docs/bootstrap-implementation/agent_governance.md
+---
+
+# Plan 0027: make EVID-001 fit this project
+
+Status: active. The owner approved it in plan mode on 2026-11-25.
+
+<!-- Written to docs/execution-plans/plan/active/<ID>-<name>.md when the owner approves it
+in plan mode. Moved to docs/execution-plans/plan/completed/ when done. -->
+
+## Goal
+
+Intent: [0027-evid-001-fit-review](../../intent/0027-evid-001-fit-review.md)
+Spec: [0027-evid-001-fit-review](../../spec/0027-evid-001-fit-review.md)
+
+Linear TMW-11. EVID-001's human "evidence review each sprint" control never comes due
+and has nothing to judge, so it is removed with its script, test, log and references.
+Retention drops to 30 days everywhere, with a test that keeps the figures in step. The
+activation check gains a CI form that runs on every PR changing `rules.yaml`. The
+governance diagram is redrawn against the proposed catalogue.
+
+## Files that change
+
+Unprotected (agent commits):
+- Deleted: `scripts/evidence_report.py`, `tests/governance/test_evidence_report.py`,
+  `docs/records/evidence_review.md`.
+- `docs/records/governance_activation.md`: drop the S09 EVID-001 row.
+- `docs/records/quality_score.md`: level 5 text; Evidence row links only existing
+  evidence, with a proposed score (spec concern 4).
+- `docs/records/security.md`: retention item says 30.
+- `README.md`: drop the first-evidence-review step (line ~147) and the
+  `scripts.evidence_report` sentence (line ~333).
+- `docs/bootstrapper_tech_debt_tracker.md`: GOV-006 row closes by stage 6's
+  session-length metric.
+- `docs/execution-plans/handover.md`: stage 2 and 3 notes, stage 6 section and build
+  step 4, and a line recording this decision.
+- `scripts/check_activation.py`: new `activations(current, proposed, ledger)` reusing
+  `_proven`; `--since <file>` on the command line. `problems()` unchanged.
+- `tests/governance/test_check_activation.py`: the nine cases in spec requirement 25,
+  on the existing `CATALOGUE` and `LEDGER` fixtures.
+- `tests/governance/test_settings.py`: retention test (spec req. 6), reading
+  `thresholds.yaml`, `SETTINGS` and every `upload-artifact` step in
+  `.github/workflows/*.yml`. Committed with
+  `@pytest.mark.xfail(strict=True, reason='retention proposals not applied')`.
+- `docs/diagrams/governance_controls.svg`: redrawn (below).
+
+Proposals in `proposals/0027/`, same relative paths:
+- `governance/rules.yaml`: EVID-001 without the S09 control.
+- `governance/thresholds.yaml`: `retention_days: 30`.
+- `governance/README.md`: change process names the CI activation check, and the strict
+  form for activation proposals.
+- `.claude/settings.json`: `"cleanupPeriodDays": 30`.
+- `.github/workflows/governance.yml`: `retention-days: 30` (three places) and an
+  "Activation check" step after the chain step:
+  if `git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- governance/rules.yaml`, report
+  unchanged; else `git show "$BASE_SHA:governance/rules.yaml" > "$RUNNER_TEMP/base-rules.yaml"`
+  and run `check_activation.py --since` on it, tee'd to `governance-report/activation.txt`.
+- `.github/workflows/ai-review.yml`, `scheduled-scans.yml`: `retention-days: 30`.
+- `AGENTS.md`: layout lines for `records/` and `scripts/`.
+- `docs/bootstrap-implementation/project_governance.md`: S09 build items 3–4 and their
+  acceptance criteria; the "first evidence review" paragraph (~line 1245); the rule
+  copy (~1494); thresholds copy (~1650); tracker rows (~2197).
+- `docs/bootstrap-implementation/agent_governance.md`: reuse list (~92), A05 items 3–5
+  and the ledger note (~573), the owner batch's evidence report, "After the run" step 7
+  removed and later steps renumbered.
+
+## Order of work
+
+- [ ] Write this plan to `docs/execution-plans/plan/active/0027-evid-001-fit-review.md`.
+      Commit intent, spec and plan (`0027: intent, spec and plan for EVID-001 (TMW-11)`).
+- [ ] Check `cleanupPeriodDays` (name, top level, default 30) against the Claude Code
+      settings docs, and record the source under Decisions.
+- [ ] Commit: delete `tests/governance/test_evidence_report.py` on its own, with the
+      reason (the report is removed by spec 0027).
+- [ ] Commit: delete `scripts/evidence_report.py` and `docs/records/evidence_review.md`;
+      drop the ledger row; update `quality_score.md`, `security.md`, `README.md`, the
+      tracker and the handover.
+- [ ] Commit: `activations()` and `--since` in `scripts/check_activation.py`.
+- [ ] Commit (test change, own commit): the nine `activations` tests.
+- [ ] Commit (test change, own commit): the strict-xfail retention test.
+- [ ] Commit: the proposals in `proposals/0027/`.
+- [ ] Commit: redraw the SVG against `proposals/0027/governance/rules.yaml`.
+      Today the catalogue has 23 rules and 49 controls (37 active, 12 planned), but
+      the SVG shows 46 boxes and claims 34 active, so it has already drifted. After
+      the change: 23 rules, 48 controls (36 active, 12 planned). Script a comparison
+      (in `$TMPDIR`, not committed) of each rule's `(at, type, status, by)` against
+      the SVG's `<title>`s, and record the result under Proof.
+- [ ] `git grep` check from spec requirement 10.
+- [ ] Proof run: copy the repo to `$TMPDIR`, apply `proposals/0027/` there, and run
+      the full suite. Expect everything to pass except the retention test, which
+      XPASSes (strict). That shows the owner's apply commit will be green once it
+      removes the marker. Run `check_activation.py --since <current rules.yaml>`
+      against the proposed rules there, and expect a pass.
+- [ ] ruff, mypy, vulture and the unit and governance tests pass (verifier), with output
+      pasted under Proof.
+- [ ] Comment on Linear TMW-11 with the outcome and a link to the plan.
+- [ ] Move this plan to `completed/`.
+
+## Risks
+
+- **The diagram drifts again.** It is hand-drawn. The comparison script shows it matches
+  at this plan's close, and nothing keeps it matching afterwards (spec, out of scope).
+- **The strict xfail.** If the owner applies the proposals without removing the marker,
+  the suite fails on XPASS. Owner actions say to remove it in the same commit.
+- **The CI step's `BASE_SHA` on push to `main`** is `github.event.before`. The step runs
+  on `pull_request` only, like the scope and chain steps, so this doesn't apply.
+- **`agent_governance.md` renumbering.** Other docs may cite "After the run step 8"
+  (the ledger's DATA-001 row and `README.md`). Step 8 becomes 7, so `git grep "step 8"`
+  finds every citation, and each one is updated.
+- **The quality score can drop** when the report goes. The plan proposes the score, and
+  the owner decides.
+
+## Proof
+
+(Filled in during the build.)
+
+## Decisions
+
+- **The diagram redraw also fixes the drift already there** (3 controls missing, the
+  active count stale), because the spec requires every control to appear.
+- **Proposals are tested in a throwaway copy,** not with `SETTINGS_PATH` alone,
+  because the retention test and `test_rules.py` read several protected files.
+
+## Owner actions
+
+1. Review `proposals/0027/`.
+2. In one commit, apply them and remove the retention test's xfail marker:
+   `cp -R proposals/0027/. . && rm -rf proposals/0027`. This is a rule change under
+   `governance/README.md`'s change process, so `check_activation.py`'s strict form isn't
+   run on it.
+3. Open the PR, and record in Proof whether the new "Activation check" step passes
+   (spec requirement 27).
+4. Start a new session (the governance hash changes, GOV-006).
+5. Close TMW-11.
