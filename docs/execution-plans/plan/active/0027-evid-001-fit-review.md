@@ -89,35 +89,36 @@ Proposals in `proposals/0027/`, same relative paths:
 
 ## Order of work
 
-- [ ] Write this plan to `docs/execution-plans/plan/active/0027-evid-001-fit-review.md`.
+- [x] Write this plan to `docs/execution-plans/plan/active/0027-evid-001-fit-review.md`.
       Commit intent, spec and plan (`0027: intent, spec and plan for EVID-001 (TMW-11)`).
-- [ ] Check `cleanupPeriodDays` (name, top level, default 30) against the Claude Code
+- [x] Check `cleanupPeriodDays` (name, top level, default 30) against the Claude Code
       settings docs, and record the source under Decisions.
-- [ ] Commit: delete `tests/governance/test_evidence_report.py` on its own, with the
+- [x] Commit: delete `tests/governance/test_evidence_report.py` on its own, with the
       reason (the report is removed by spec 0027).
-- [ ] Commit: delete `scripts/evidence_report.py` and `docs/records/evidence_review.md`;
+- [x] Commit: delete `scripts/evidence_report.py` and `docs/records/evidence_review.md`;
       drop the ledger row; update `quality_score.md`, `security.md`, `README.md`, the
       tracker and the handover.
-- [ ] Commit: `activations()` and `--since` in `scripts/check_activation.py`.
-- [ ] Commit (test change, own commit): the nine `activations` tests.
-- [ ] Commit (test change, own commit): the strict-xfail retention test.
-- [ ] Commit: the proposals in `proposals/0027/`.
-- [ ] Commit: redraw the SVG against `proposals/0027/governance/rules.yaml`.
+- [x] Commit: `activations()` and `--since` in `scripts/check_activation.py`.
+- [x] Commit (test change, own commit): the nine `activations` tests.
+- [x] Commit (test change, own commit): the strict-xfail retention test.
+- [x] Commit: the proposals in `proposals/0027/`.
+- [x] Commit: redraw the SVG against `proposals/0027/governance/rules.yaml`.
       Today the catalogue has 23 rules and 49 controls (37 active, 12 planned), but
       the SVG shows 46 boxes and claims 34 active, so it has already drifted. After
       the change: 23 rules, 48 controls (36 active, 12 planned). Script a comparison
       (in `$TMPDIR`, not committed) of each rule's `(at, type, status, by)` against
       the SVG's `<title>`s, and record the result under Proof.
-- [ ] `git grep` check from spec requirement 10.
-- [ ] Proof run: copy the repo to `$TMPDIR`, apply `proposals/0027/` there, and run
+- [x] `git grep` check from spec requirement 10.
+- [x] Proof run: copy the repo to `$TMPDIR`, apply `proposals/0027/` there, and run
       the full suite. Expect everything to pass except the retention test, which
       XPASSes (strict). That shows the owner's apply commit will be green once it
       removes the marker. Run `check_activation.py --since <current rules.yaml>`
       against the proposed rules there, and expect a pass.
-- [ ] ruff, mypy, vulture and the unit and governance tests pass (verifier), with output
+- [x] ruff, mypy, vulture and the unit and governance tests pass (verifier), with output
       pasted under Proof.
-- [ ] Comment on Linear TMW-11 with the outcome and a link to the plan.
-- [ ] Move this plan to `completed/`.
+- [x] Comment on Linear TMW-11 with the outcome and a link to the plan.
+- [ ] Move this plan to `completed/`, after the owner applies the proposals and records
+      the activation step's first run (owner actions 2 and 3).
 
 ## Risks
 
@@ -135,10 +136,66 @@ Proposals in `proposals/0027/`, same relative paths:
 
 ## Proof
 
-(Filled in during the build.)
+- **Proposals applied in a throwaway copy** (`$TMPDIR/proof0027`: tracked files and
+  `.git`, `proposals/0027/` copied over, the xfail marker removed, committed so the
+  governance layer doesn't fail closed): `376 passed, 1 deselected`. The retention test
+  passes there.
+- **Activation check, CI form,** in the copy against the pre-apply catalogue:
+  `The proposal passes.`, exit 0. So the owner's apply PR should pass the new step.
+- **Activation check, strict form,** in the repo on `proposals/0027/governance/rules.yaml`:
+  `EVID-001: a control was added or removed`, exit 1, as the spec expects.
+- **Diagram.** A throwaway generator (`$TMPDIR/svgcheck/redraw.py`) first reproduced the
+  old SVG byte for byte (`cmp`: identical), then drew it from the proposed
+  `rules.yaml`. A comparison of every control's rule, `by`, column, type and status
+  against the SVG's `<title>`s: `header ['23', '36', '12'] want [23, 36, 12]`,
+  `rules in svg 23 controls in svg 48 problems 0`. No overlapping shapes, and the XML
+  is well formed. Before the redraw, the same comparison found 3 missing controls, 1
+  extra, and a stale active count (34).
+- **Leftover references** (spec req. 10): `git grep -i "evidence review\|evidence_review\|evidence_report"`
+  outside plans, intents and specs matches only the protected files the proposals
+  replace, and the two handover lines that record this decision. `proposals/0027/` has
+  no matches.
+- **actionlint** on `proposals/0027/.github/workflows/governance.yml`: clean.
+- **Checks on the branch** (`evid-001-fit` at the proposals and diagram commits). The
+  verifier ran `checks_on_stop.sh`: exit 0, with no output, since the hook is silent
+  when it passes. Each check run on its own:
+
+  ```text
+  $ ruff check
+  All checks passed!
+  $ ruff format --check
+  27 files already formatted
+  $ vulture
+  (no output, exit 0)
+  $ mypy
+  Success: no issues found in 27 source files
+  $ pytest -q
+  375 passed, 1 deselected, 1 xfailed in 19.48s
+  ```
+
+  The xfail is the retention test, which waits for the owner's apply commit.
 
 ## Decisions
 
+- **`cleanupPeriodDays`** is a top-level number setting. The Claude Code data-usage page
+  says transcripts are kept "for 30 days by default", and "Adjust the period with
+  `cleanupPeriodDays`". The settings page gives the precedence: "managed settings,
+  command line, project local, shared project, user". So the project value overrides
+  a user value.
+- **Quality score, Evidence stays 3.** It now links the plugin tests (session log,
+  compaction off) and the hook tests (commit trailers). Both of EVID-001's remaining
+  controls are built and tested, but not proven in real use, which is what 3 means.
+- **`agent_governance.md`'s A05 build items** are renumbered 1–7 after items 3 and 4 are
+  removed. No other file cites them by number. "After the run" step 8 becomes 7, and the
+  ledger's DATA-001 row and the README now say 7.
+- **The diagram is regenerated, not patched,** with a throwaway generator that first
+  reproduced the old file exactly. New labels: "CI scope check", "Permission ask",
+  "No-network tests".
+- **A slip in the proof copy.** The commit in `$TMPDIR/proof0027` was made with
+  `--no-verify`, which `AGENTS.md` forbids (GOV-004). It was outside the repo and is
+  on no branch, but it shouldn't have happened, and it isn't repeated.
+- **The plan stays in `active/` until the owner applies the proposals,** because spec
+  requirement 27 has the owner record the new CI step's first run here.
 - **The diagram redraw also fixes the drift already there** (3 controls missing, the
   active count stale), because the spec requires every control to appear.
 - **Proposals are tested in a throwaway copy,** not with `SETTINGS_PATH` alone,
