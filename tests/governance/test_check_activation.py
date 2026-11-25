@@ -3,7 +3,7 @@
 import copy
 from typing import Any
 
-from scripts.check_activation import problems, read_ledger
+from scripts.check_activation import activations, problems, read_ledger
 
 CATALOGUE: list[dict[str, Any]] = [
   {
@@ -111,3 +111,51 @@ def test_a_new_rule_with_no_ledger_row_fails():
 def test_a_new_rule_with_an_unproven_active_control_fails():
   ledger = {**LEDGER, ('B-1', 'new control'): ('deferred', 'none')}
   assert 'deferred' in problems(CATALOGUE, [*CATALOGUE, _new_rule('active')], ledger)[0]
+
+
+# The CI form: only activations and moves back to planned are problems.
+
+
+def test_ci_a_proven_activation_passes():
+  assert activations(CATALOGUE, _activate(0), LEDGER) == []
+
+
+def test_ci_an_unproven_activation_fails():
+  assert 'deferred' in activations(CATALOGUE, _activate(1), LEDGER)[0]
+
+
+def test_ci_an_open_owner_check_fails():
+  assert 'owner check is open' in activations(CATALOGUE, _activate(2), LEDGER)[0]
+
+
+def test_ci_moving_a_control_back_to_planned_fails():
+  proposed = copy.deepcopy(CATALOGUE)
+  proposed[0]['controls'][4]['status'] = 'planned'
+  assert 'from active to planned' in activations(CATALOGUE, proposed, LEDGER)[0]
+
+
+def test_ci_a_removed_control_passes():
+  proposed = copy.deepcopy(CATALOGUE)
+  del proposed[0]['controls'][4]
+  assert activations(CATALOGUE, proposed, LEDGER) == []
+
+
+def test_ci_a_removed_rule_passes():
+  assert activations(CATALOGUE, [], LEDGER) == []
+
+
+def test_ci_a_rule_field_change_passes():
+  proposed = copy.deepcopy(CATALOGUE)
+  proposed[0]['tier'] = 'confirm'
+  assert activations(CATALOGUE, proposed, LEDGER) == []
+
+
+def test_ci_a_new_rule_with_an_unproven_active_control_fails():
+  found = activations(CATALOGUE, [*CATALOGUE, _new_rule('active')], LEDGER)
+  assert 'no ledger row' in found[0]
+
+
+def test_ci_a_reworded_active_control_needs_its_own_ledger_row():
+  proposed = copy.deepcopy(CATALOGUE)
+  proposed[0]['controls'][4]['by'] = 'reworded'
+  assert 'no ledger row' in activations(CATALOGUE, proposed, LEDGER)[0]
