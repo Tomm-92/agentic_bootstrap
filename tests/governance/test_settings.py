@@ -1,5 +1,5 @@
-"""GOV-002 and COST-001: the settings deny every protected path, keep code quality's controls
-and sandbox, and ask before paid-model runs."""
+"""GOV-002, COST-001 and EVID-001: the settings deny every protected path, keep code quality's
+controls and sandbox, ask before paid-model runs, and keep evidence for retention_days."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 PROJECT = Path(__file__).parent.parent.parent
 SETTINGS = json.loads(
@@ -117,3 +118,18 @@ def test_every_hook_script_exists():
     name = re.fullmatch(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/(\S+\.sh)', command)
     assert name, command
     assert (PROJECT / '.claude/hooks' / name[1]).exists(), command
+
+
+@pytest.mark.xfail(strict=True, reason='retention proposals not applied')
+def test_retention_matches_retention_days():
+  days = yaml.safe_load((PROJECT / 'governance/thresholds.yaml').read_text())['retention_days']
+  assert SETTINGS['cleanupPeriodDays'] == days
+  uploads = [
+    step['with']['retention-days']
+    for workflow in (PROJECT / '.github/workflows').glob('*.yml')
+    for job in yaml.safe_load(workflow.read_text())['jobs'].values()
+    for step in job['steps']
+    if step.get('uses', '').startswith('actions/upload-artifact')
+  ]
+  assert uploads
+  assert set(uploads) == {days}
