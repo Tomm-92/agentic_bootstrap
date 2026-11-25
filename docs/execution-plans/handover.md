@@ -9,10 +9,11 @@ file hands the remaining three to the sessions that will build them.
 Keep this file current. When a stage's plan completes, mark its row and correct
 anything in its section that turned out to be wrong.
 
-**Next:** stage 4 (Linear TMW-17), as plan 0027 unless a higher ID is taken by then. It
+**Next:** stage 4 (Linear TMW-17), as plan 0028 unless a higher ID is taken by then. It
 needs a COST-001 approval first. Plan 0026 resolved the gaps no stage covered (see
-the end of this file). Play 12's CI failure triage follows stage 4. Stage 6 is still
-blocked.
+the end of this file). Plan 0027 (TMW-11) removed EVID-001's evidence review and
+handed learning from evidence to stage 6. Play 12's CI failure triage follows stage 4.
+Stage 6 is still blocked.
 
 | Stage | What | Playbook plays | Status |
 | --- | --- | --- | --- |
@@ -103,8 +104,8 @@ review", and leave generated paths out.
 
 **As built (plan 0018).** The playbook's design, with these departures from the
 original notes:
-- The evidence review is now `docs/records/evidence_review.md`, and lists PR review findings
-  among its inputs.
+- PR review findings went into the evidence review as an input. Plan 0027 removed that
+  review, so a recurring Important finding is now a candidate eval (stage 4) or rule.
 - `REVIEW.md` is at the repo root. Its design principles are `ARCHITECTURE.md`, the
   "Code style" section of `AGENTS.md`, and `app/AGENTS.md`.
 - `scripts/ai_review.py` reads the rubric and design principles at the base commit,
@@ -139,7 +140,7 @@ original notes:
 - A test changes only when the plan changes the behaviour it checks, or for a stated
   reason, and always in its own commit with that reason. These rules are in
   `AGENTS.md`'s Tests section.
-- No locked-test hook. The owner chose to wait until the evidence review shows an
+- No locked-test hook. The owner chose to wait until an eval or an incident shows an
   agent editing a test to make it pass.
 - Parallel sessions in git worktrees were dropped. See "Gaps not assigned to a stage".
 
@@ -282,8 +283,9 @@ changed the design:
 - `observability/` (collector, Tempo, Prometheus, Grafana) and
   `observability/alerts.yaml`, which has fixed thresholds such as
   `BlockedToolCallsRising` and `SessionTokenSpike`.
-- The sprint evidence review, which produces rule-change proposals rather than
-  intents.
+- Nothing else reads the evidence for lessons. Plan 0027 removed the sprint evidence
+  review, which never came due and had nothing to judge, and left that job to this
+  stage.
 
 **Blocked because** the product agent has no real workload yet. The README's step 4
 (phases A01 to A05) hasn't run, so no product metric has a baseline.
@@ -299,7 +301,7 @@ metrics after A05. Ask the owner which.
 3. A scheduled workflow (by proposal) that runs it. At 2σ or above it runs
    `claude -p` read-only to diagnose, and writes an intent to
    `docs/execution-plans/intent/` as a PR.
-4. The evidence review then also triages those intents.
+4. The owner triages those intents, as for any other intent.
 
 Needs a COST-001 approval for the diagnosis calls.
 

@@ -144,8 +144,8 @@ Do these yourself, on the `governance-agent-purpose` branch. The full list is in
 6. **Run the deferred checks** listed in the report, and mark each control
    `active` in `docs/records/governance_activation.md` once its check passes.
 
-Before your first release, also hold the first evidence review and sign off
-`docs/records/security.md`, as items 7 and 8 of "After the run" describe.
+Before your first release, also sign off `docs/records/security.md`, as item 7 of
+"After the run" describes.
 
 From then on, build your agent one change at a time, with one execution plan per
 session, as described in [How it works](#how-it-works).
@@ -329,8 +329,7 @@ nothing unless you pass `--real`, which calls the paid model (COST-001):
 .venv/bin/python -m scripts.local_session "What is the status of demo?"
 ```
 
-`observability/` holds the local telemetry stack, and `.venv/bin/python -m
-scripts.evidence_report` summarises the evidence for `docs/records/evidence_review.md`.
+`observability/` holds the local telemetry stack.
 
 ### Coding agents
 
