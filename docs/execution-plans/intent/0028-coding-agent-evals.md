@@ -85,33 +85,32 @@ The owner finds out by hand, partway through a session.
 
 ## Open questions
 
-1. **Cost and run budget.** The cost is tasks × runs per task × triggers per month.
-   Recommendation: about 25 tasks. Run each once on a pull request, and three times
-   on a weekly schedule. The spec prices this from current model pricing, and the
-   owner approves it under COST-001.
-2. **Which model does CI use?** Recommendation: `claude-haiku-5-5`, which is already
-   allowlisted and the cheapest. The spec weighs `claude-sonnet-5-5` for fidelity,
-   since the owner usually works on a stronger model.
-3. **What form does the skip switch take?** Recommendation: a per-workflow trailer,
-   `agent-evals: no`, matching `ai-review: no`, plus a repo variable that pauses the
-   schedule. The alternative is one `paid-ci: no` trailer that switches off every paid
-   workflow, including `ai-review`.
-4. **Can the skip get round the gate?** The pull requests that change governance are
-   the ones the evals exist for. Recommendation: allow the skip on any commit, show it
-   in the step summary, and rely on the scheduled run to catch what a skipped pull
-   request missed.
-5. **Advisory or blocking?** Recommendation: advisory (`continue-on-error`) until
-   branch protection exists, like the other workflows.
-6. **Where does the pass-rate floor live?** Recommendation: a new key in
-   `governance/thresholds.yaml` (for example `agent_eval_pass_rate_floor`), separate
-   from the product agent's A04 keys.
-7. **Do the hooks work in CI?** They need `jq`, `.venv` and
-   `core.hooksPath=.githooks`. Recommendation: the spec confirms the runner sets these
-   up in each clone, and a free test runs a scripted hook in a clone.
-8. **What about the `@claude` fix-on-comment loop?** Recommendation: keep it deferred.
-   This stage runs Claude Code in CI on a throwaway clone, with no write token, so it
-   answers only whether Claude Code can run under the hooks. Record that in the
-   tracker row.
-9. **What about play 12's CI failure triage?** Recommendation: out of scope. It gets
-   its own plan and its own COST-001 approval, and reuses this stage's runner, pin and
-   model.
+1. **Cost and run budget.** Open, under discussion with the owner. The cost is tasks
+   × runs per task × triggers per month. Recommendation: about 25 tasks, one run each
+   on a pull request and three each on a weekly schedule. Before the owner approves a
+   monthly budget, a small calibration run, approved under COST-001 on its own (for
+   example 3 tasks × 1 run), measures the real tokens per task.
+2. **Which model does CI use?** Agreed by the owner: `claude-haiku-5-5`, which is
+   already allowlisted. For comparison, the spec gives the cost of the same runs on
+   `claude-sonnet-5-5`.
+3. **What form does the skip switch take?** Decided by the owner: two separate,
+   optional trailers. `agent-evals: no` skips the evals, and the existing
+   `ai-review: no` skips the AI review. Neither turns off the other, and there's no
+   shared trailer. A repo variable pauses the scheduled run.
+4. **Can the skip get round the gate?** Agreed by the owner: the skip is allowed on
+   any commit and shows in the step summary. The scheduled run catches what a skipped
+   pull request missed.
+5. **Advisory or blocking?** Agreed by the owner: advisory (`continue-on-error`)
+   until branch protection exists.
+6. **Where does the pass-rate floor live?** Agreed by the owner: a new key in
+   `governance/thresholds.yaml`, separate from the product agent's A04 keys. Its name
+   must not contain the A04 key's name, because `branch_guard.sh` treats that text as
+   a paid-model command. For example: `agent_evals_floor`.
+7. **Do the hooks work in CI?** Agreed by the owner: the spec confirms the runner sets
+   up `jq`, `.venv` and `core.hooksPath=.githooks` in each clone, and a free test runs
+   a scripted hook in a clone.
+8. **What about the `@claude` fix-on-comment loop?** Agreed by the owner: it stays
+   deferred, and its tracker row records what this stage settles.
+9. **What about play 12's CI failure triage?** Open, because the owner asked what it
+   is. Recommendation: out of scope. It gets its own plan and its own COST-001
+   approval, and reuses this stage's runner, pin and model.
