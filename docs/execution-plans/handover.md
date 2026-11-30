@@ -11,8 +11,10 @@ anything in its section that turned out to be wrong.
 
 **Next:** stage 4 (Linear TMW-17), as plan 0028 unless a higher ID is taken by then. It
 needs a COST-001 approval first. Plan 0026 resolved the gaps no stage covered (see
-the end of this file). Plan 0027 (TMW-11) removed EVID-001's evidence review and
-handed learning from evidence to stage 6. Play 12's CI failure triage follows stage 4.
+the end of this file). Plan 0027 (TMW-11) removes EVID-001's evidence review and
+hands learning from evidence to stage 6. Its rule, retention and CI activation check
+changes wait in `proposals/0027/` for the owner to apply, and the plan stays active
+until then. Play 12's CI failure triage follows stage 4.
 Stage 6 is still blocked.
 
 | Stage | What | Playbook plays | Status |
@@ -292,8 +294,10 @@ changed the design:
 
 **An option that isn't blocked.** The playbook's own example metrics include CI test
 failure rate and PR cycle time. Both exist now, in the GitHub Actions history and PR
-metadata. A first version could watch a build-side metric, then move to product
-metrics after A05. Ask the owner which.
+metadata. Coding-session length is a third build-side candidate: the bootstrapper
+tech-debt tracker's GOV-006 row closes when a session-length metric with a baseline
+spots drift late in sessions. A first version could watch a build-side metric, then
+move to product metrics after A05. Ask the owner which.
 
 **Build, when unblocked.**
 1. `observability/bands.yaml`.
