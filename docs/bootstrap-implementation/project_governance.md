@@ -966,10 +966,11 @@ OBS-001, DATA-001 exporters.
 
 ## Stage 9: Operate and improve
 
-**Goal:** governance gets better from evidence, on a fixed cadence, and
-quality claims need proof.
+**Goal:** quality claims need proof, and the readiness review is ready for
+the owner. Learning from evidence is stage 6 of the SDLC handover, once the
+product agent has a workload with a baseline.
 
-**Rules:** QUAL-001, EVID-001 (review), DATA-001 (ORR).
+**Rules:** QUAL-001, DATA-001 (ORR).
 
 **Scope paths:** `docs/**`, `tests/governance/**`, `scripts/**`.
 
@@ -1002,34 +1003,16 @@ quality claims need proof.
 
    Phase A05 adds the sandbox and output items. The owner signs the
    checklist off before each release.
-3. **`docs/records/evidence_review.md`.** The evidence review each sprint:
-   - Inputs: coding-agent transcripts, commit trailers, product-agent
-     session logs and governance logs, traces, alerts, the tech-debt
-     tracker, and PR review findings (a recurring Important finding is a
-     candidate rule or `AGENTS.md` change). Phase A05 adds verification
-     reports, eval trends and run records.
-   - Questions:
-     - Which rules were escalated most?
-     - Which were never triggered?
-     - Which behaviours did no rule cover?
-     - Is the approval rate near 100%?
-   - Output: rule-change proposals under `proposals/`, applied only through
-     owner PRs.
-4. **`scripts/evidence_report.py`.** Summarises the available evidence for
-   the review.
 
 ### Acceptance criteria
 
 - [ ] The QUAL-001 test passes.
-- [ ] The evidence report runs against real evidence: this run's commits and
-      plan, and a local session, which is a fake one (no `--real`) if Stage 6's
-      manual run is `deferred`.
 
 ### Ledger
 
-QUAL-001 as tested. EVID-001 review and DATA-001 ORR as `deferred`, with these
-owner checks: hold the first review, and sign off `docs/records/security.md`, each at "After the run"
-in `docs/bootstrap-implementation/agent_governance.md`.
+QUAL-001 as tested. DATA-001 ORR as `deferred`, with this owner check: sign off
+`docs/records/security.md` at "After the run" in
+`docs/bootstrap-implementation/agent_governance.md`.
 
 ---
 
@@ -1242,10 +1225,9 @@ confirm.
    The Stage 8 trace is outside the sandbox: `docker` can't run in an armed session, so
    run these from your own terminal.
 
-The first evidence review and the `docs/records/security.md` sign-off wait for
-`docs/bootstrap-implementation/agent_governance.md`, because they need a product agent's evidence and
-its data handling to be meaningful. EVID-001 review and DATA-001 ORR stay `planned` until
-then.
+The `docs/records/security.md` sign-off waits for
+`docs/bootstrap-implementation/agent_governance.md`, because it needs a product agent's data
+handling to be meaningful. DATA-001 ORR stays `planned` until then.
 
 Then continue with `docs/bootstrap-implementation/agent_governance.md` once the agent's
 purpose is known. Until then, normal working applies: **one plan per session**, and every change to
@@ -1491,7 +1473,6 @@ rules:
     controls:
       - {type: D, at: commit, by: Governance and Plan trailers enforced by commit-msg (S04), status: planned}
       - {type: D, at: runtime, by: durable session log with compaction off (S06), status: planned}
-      - {type: H, at: review, by: evidence review each sprint (S09), status: planned}
 
   # --- Secrets and data --------------------------------------------------
   - id: SEC-001
@@ -1647,7 +1628,7 @@ Copy these in Stage 2. The values are proposals; the owner confirms them.
 # Numeric limits enforced in code. Change process: governance/README.md.
 session_token_budget: 200000   # COST-001: total tokens per product-agent session
 max_fix_iterations: 3          # A03: executor retries after a failed verify
-retention_days: 90             # EVID-001: keep transcripts, sessions, traces, reports
+retention_days: 30             # EVID-001: keep transcripts, sessions, traces, reports
 eval_runs: 5                   # A04: runs per eval case (temperature is often not 0)
 eval_pass_rate_floor: 0.8      # A04: minimum pass rate across eval_runs
 severity_gate:                 # VER-001: per-severity outcome of verification
@@ -2194,7 +2175,7 @@ Seed `docs/bootstrapper_tech_debt_tracker.md` with these:
 | Deny rules don't stop scripts that write files themselves. | GOV-002 | Stage 4 sandbox, live once the owner applies it |
 | The plan check proves a plan exists, not that edits stay in scope. | SCOPE-002 | Stage 4, live once the owner applies it |
 | Commit trailers are instructions, not checks. | GOV-004 | Stages 4 and 5, live once the owner sets `core.hooksPath` |
-| The prompt hook restates the governance hash and plan, not the rules' text, and nothing limits a coding session's length. | GOV-006 | Stage 9 evidence review: tighten if transcripts show drift late in sessions |
+| The prompt hook restates the governance hash and plan, not the rules' text, and nothing limits a coding session's length. | GOV-006 | Stage 6 of the SDLC handover: a session-length metric with a baseline, to spot drift late in sessions |
 | Coding agents other than Claude Code get checks, trailers, plan scope and protected paths at commit or in CI, not during the session. Nothing pins their governance hash per session, and nothing stops their pushes or commits on `main` until branch protection exists. | GOV-001, GOV-002, GOV-006, SCOPE-001 | Branch protection (see "When the repo changes") and owner review |
 | The edit gate checks scope only for the Edit, Write and NotebookEdit tools. A shell command can write outside `scope_paths`, because the sandbox blocks only protected paths. | SCOPE-002 | The CI scope check reports it at the pull request |
 | The CI scope check accepts any path that has a file in the plan's proposal folder, and trusts the plan's `scope_paths` as of the commit, so a plan can widen its own scope. | SCOPE-002 | Owner review of proposals and plan diffs |

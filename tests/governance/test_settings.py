@@ -120,7 +120,6 @@ def test_every_hook_script_exists():
     assert (PROJECT / '.claude/hooks' / name[1]).exists(), command
 
 
-@pytest.mark.xfail(strict=True, reason='retention proposals not applied')
 def test_retention_matches_retention_days():
   days = yaml.safe_load((PROJECT / 'governance/thresholds.yaml').read_text())['retention_days']
   assert SETTINGS['cleanupPeriodDays'] == days

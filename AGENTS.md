@@ -128,12 +128,12 @@ tests/                  not a package: no `__init__.py` here or in subfolders
 docs/
   bootstrap-implementation/  the instructions that built this project
   execution-plans/      intents, specs, plans, their templates and the handover
-  records/              evidence review, quality score, security sign-off and activation ledger
+  records/              quality score, security sign-off and activation ledger
   diagrams/             governance controls diagram
   bootstrapper_tech_debt_tracker.md  deferred gaps in the bootstrap
   agent_tech_debt_tracker.md         deferred gaps in the agent it builds
 governance/             rules, profile, thresholds, allowlists and tool tiers
-scripts/                local session, evidence report, activation, scope and chain checks; not a package
+scripts/                local session, activation, scope and chain checks; not a package
 observability/          local telemetry stack
 proposals/              owner-applied changes to protected paths
 ```

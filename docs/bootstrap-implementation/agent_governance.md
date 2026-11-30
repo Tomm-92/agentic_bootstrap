@@ -89,7 +89,7 @@ planned control. The "Code style" section of `AGENTS.md` applies in full.
   - `GovernancePlugin` (`app/governance.py`)
   - Stage 7's tool policy and callable confirmation
   - the `governed_repo` and `FakeLlm` fixtures (`tests/unittests/conftest.py`)
-  - `scripts/evidence_report.py` and `scripts/check_activation.py`
+  - `scripts/check_activation.py`
 - Add no options, parameters, configuration keys, abstraction layers, generators or
   templates that spec A00 doesn't name. Write only the tests the acceptance criteria name.
 - Record anything else in `docs/agent_tech_debt_tracker.md`, and don't build it. A gap in
@@ -524,7 +524,7 @@ and every trace carries the intent it served.
 
 ## Phase A05: Operations, verification and the activation proposal
 
-**Goal:** the quality score, readiness review and evidence review cover the agent. The
+**Goal:** the quality score and readiness review cover the agent. The
 user gets one statement of what is proven and what isn't.
 **Rules:** QUAL-001, EVID-001, DATA-001 (ORR), GOV-002, GOV-003.
 
@@ -536,28 +536,23 @@ user gets one statement of what is proven and what isn't.
    - the handling of outputs and intent artifacts
    - the sandbox isolation evidence
    - no interactive sandbox access
-3. **`docs/records/evidence_review.md`.** Add verification reports, eval trends and run
-   records to the inputs. Add the question: how often does the verify gate block, or need
-   acknowledgement, on the first pass?
-4. **`scripts/evidence_report.py`.** Include verification reports, eval results and run
-   records.
-5. **`docs/agent_tech_debt_tracker.md`.** Add one row naming the Project CodeGuard (CoSAI)
-   risk classes that fit the output, as candidate rules for the evidence review.
-6. **Run everything the session can run:** the unit suites and the repo's checks. The
+3. **`docs/agent_tech_debt_tracker.md`.** Add one row naming the Project CodeGuard (CoSAI)
+   risk classes that fit the output, as candidate rules for stage 6 of the SDLC handover
+   to judge against live evidence.
+4. **Run everything the session can run:** the unit suites and the repo's checks. The
    integration suites go to the owner batch unless the session can run them. Fix this
    run's breakage, and never weaken a control or a test.
-7. **Complete the ledger.** Every control this file builds has a result, and evidence that
+5. **Complete the ledger.** Every control this file builds has a result, and evidence that
    exists.
-8. **`proposals/A00/governance/rules.yaml`.** A copy of `governance/rules.yaml`. Only this
+6. **`proposals/A00/governance/rules.yaml`.** A copy of `governance/rules.yaml`. Only this
    file's controls with a `pass` result and owner check `none` are `active`.
-9. **Close the plan:**
+7. **Close the plan:**
    - List the open "After the run" steps, the deferred checks and the blocked parts.
    - Check that every gap is in the right tracker.
    - Tick the part, move the plan to `docs/execution-plans/plan/completed/`, and commit.
 
 **Acceptance criteria:**
 - [ ] The QUAL-001 test passes with the new areas.
-- [ ] The evidence report runs against A03's real run, or is `deferred` if that run was.
 - [ ] `scripts/check_activation.py proposals/A00/governance/rules.yaml` passes.
 - [ ] The extended profile check passes.
 - [ ] The final report lists:
@@ -565,13 +560,11 @@ user gets one statement of what is proven and what isn't.
   - the parts completed, deferred and blocked
   - the controls proposed `active`, and why the others stay `planned`
   - the owner batch, as one block of commands in this order: the sandbox integration
-    tests, the end-to-end run, the eval gate, then the evidence report against the
-    end-to-end run's record
+    tests, the end-to-end run, then the eval gate
   - the user's actions, in order
 
 **Ledger:** QUAL-001 with the new areas. DATA-001 ORR stays `deferred` until the user
-signs off. The EVID-001 review is already `active` from S09 of `project_governance.md`,
-so leave it `active`. `check_activation.py` refuses to move a control back to `planned`.
+signs off. `check_activation.py` refuses to move a control back to `planned`.
 
 ## After the run
 
@@ -594,10 +587,7 @@ For the user, in this order. The run lists these steps and doesn't attempt them.
 5. **Start a new session**, and rerun the real-tree tests.
 6. **Run the owner batch** from A05's final report, in your terminal, in manual mode.
    Set a control to `active`, in a governance commit, only when its check passes.
-7. **Hold the first evidence review that covers an agent run.** Add the run records,
-   verification reports and eval results to its inputs. The EVID-001 review is already
-   `active`, so no status changes.
-8. **Sign off `docs/records/security.md`** before the first release. Then set DATA-001 ORR
+7. **Sign off `docs/records/security.md`** before the first release. Then set DATA-001 ORR
    to `active`.
 
 After that, normal working applies: one plan per session, and protected changes go

@@ -26,7 +26,7 @@ jobs:
         with:
           name: gitleaks
           path: gitleaks.sarif
-          retention-days: 90
+          retention-days: 30
   dependencies:
     runs-on: ubuntu-latest
     steps:
@@ -51,4 +51,4 @@ jobs:
           path: |
             pip-audit.json
             osv-scanner.sarif
-          retention-days: 90
+          retention-days: 30

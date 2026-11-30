@@ -52,3 +52,10 @@ Every `deny` rule has a `D` control, and every `confirm` rule an `H` control.
 3. Relaxing a rule gets the most scrutiny: lowering a tier, removing a control or
    widening an allowlist is higher risk than most features.
 4. Only the owner moves a control to `active`, in the change that makes it real.
+5. On every pull request that changes `rules.yaml`, CI runs
+   `scripts/check_activation.py --since` against the base commit's catalogue. It fails
+   when a control becomes `active` without a `pass` row in
+   `docs/records/governance_activation.md`, or moves back from `active` to `planned`.
+   Rule edits and removals pass, and are the owner's review. An activation proposal
+   that should move only statuses also runs the strict form by hand:
+   `scripts/check_activation.py <proposed rules.yaml>`.

@@ -36,6 +36,16 @@ jobs:
       - name: Intent, spec and plan chain
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: .venv/bin/python scripts/check_chain.py "$BASE_SHA..$HEAD_SHA" 2>&1 | tee governance-report/chain.txt; exit "${PIPESTATUS[0]}"
+      - name: Activation check
+        # Every control a PR makes active must be proven in the ledger. Rule edits pass.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: |
+          if git diff --quiet "$BASE_SHA" "$HEAD_SHA" -- governance/rules.yaml; then
+            echo 'governance/rules.yaml is unchanged.' | tee governance-report/activation.txt
+          else
+            git show "$BASE_SHA:governance/rules.yaml" >"$RUNNER_TEMP/base-rules.yaml"
+            .venv/bin/python scripts/check_activation.py --since "$RUNNER_TEMP/base-rules.yaml" 2>&1 | tee governance-report/activation.txt; exit "${PIPESTATUS[0]}"
+          fi
       - name: Changed protected paths
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
@@ -57,7 +67,7 @@ jobs:
         with:
           name: governance-report
           path: governance-report
-          retention-days: 90
+          retention-days: 30
   secrets:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -74,7 +84,7 @@ jobs:
         with:
           name: gitleaks
           path: gitleaks.sarif
-          retention-days: 90
+          retention-days: 30
   dependencies:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -100,4 +110,4 @@ jobs:
           path: |
             pip-audit.json
             osv-scanner.sarif
-          retention-days: 90
+          retention-days: 30
