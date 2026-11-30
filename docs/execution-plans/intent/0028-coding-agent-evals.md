@@ -1,8 +1,8 @@
 # Intent 0028: coding-agent evals and CI failure triage
 
 Author: Claude, drafted for the owner
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Tom Wilkinson, 2026-11-30
 
 <!-- Copy to docs/execution-plans/intent/<ID>-<name>.md. Only the owner sets Status: accepted.
 Acceptance starts the spec. -->
