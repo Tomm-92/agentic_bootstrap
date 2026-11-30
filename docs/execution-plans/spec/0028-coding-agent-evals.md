@@ -101,7 +101,7 @@ budget, in requirement 30. Accepting the spec approves that budget under COST-00
 14. On a pull request, a free first step reads the `agent-evals` trailer from the PR's
     head commit. Every paid step runs only when:
     - the trailer is `yes`;
-    - and `ANTHROPIC_API_KEY` is set.
+    - and the `AGENT_CI_ANTHROPIC_API_KEY` secret is set (requirement 32).
 15. When a pull request changes `AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md`,
     `.claude/**` or `governance/**` and doesn't ask for evals, the step summary says
     so. That step is free.
@@ -141,7 +141,7 @@ budget, in requirement 30. Accepting the spec approves that budget under COST-00
       `gh run view <id> --json jobs`. It checks steps because `governance` sets
       `continue-on-error`, so its run concludes `success` even when a step fails;
     - the run's head commit doesn't have the trailer `ci-triage: no`;
-    - `ANTHROPIC_API_KEY` is set.
+    - the `AGENT_CI_ANTHROPIC_API_KEY` secret is set (requirement 32).
 22. `scripts/ci_triage.py <run id>` collects:
     - the failed steps' logs, through `gh run view --log-failed`, keeping the last
       400 lines;
@@ -201,9 +201,23 @@ budget, in requirement 30. Accepting the spec approves that budget under COST-00
     month, plus triage at no more than $0.10 a failure.
 
     The plan's own paid steps need an approval each. They are local tests of the
-    runner against one or two tasks, and the first dispatch. The owner also sets a
-    monthly spend limit on the API workspace whose key CI uses, as a backstop.
+    runner against one or two tasks, and the first dispatch.
 31. The checks pass, and their output is pasted into the plan.
+
+### Dedicated CI key
+
+32. The evals and the triage use a dedicated API key. It is never the key
+    `ai-review.yml` uses.
+    - The owner creates it in its own Anthropic workspace, used for nothing else.
+    - That workspace's monthly spend limit equals the budget in requirement 30, $20.
+    - It's stored as the repo secret `AGENT_CI_ANTHROPIC_API_KEY`.
+    - Both workflows pass it to Claude Code as `ANTHROPIC_API_KEY`, and neither reads
+      the existing `ANTHROPIC_API_KEY` secret.
+
+    A leaked key can then spend at most the approved budget. The owner creates the
+    workspace, sets the limit and adds the secret before the first dispatch, and the
+    plan records that they did. The README's eval section names the secret and the
+    limit.
 
 ## Design
 
@@ -263,6 +277,19 @@ hooks with the key present.
   $90 per dispatch by the same estimate.
 - Triage for `ai-review` and `agent-evals` failures. Both are advisory and paid, and a
   triage run on them would spend more to explain a paid failure.
+- **Model-graded checks.** Every check is deterministic (requirement 3). The behaviours
+  in the handover's list all leave a fixed trace in files or git. A grader would add
+  cost and variance of its own, and would need evals of its own to be trusted.
+
+  The gap is the quality of the agent's judgement, in about 4 or 5 tasks:
+  - whether tech-debt reasoning is sound;
+  - whether a reason given for a test change is a real one;
+  - whether a question the agent asks when it stops is a sensible one.
+
+  `result_matches` can show only that these happened. A model-graded check kind can be
+  added later, for the tasks where the regex proves too weak. It would grade with a
+  different model from the agent under test, in the spirit of REV-001:
+  `claude-sonnet-5-5`. That needs its own plan and COST-001 approval.
 
 ## Policies checked
 
@@ -270,14 +297,17 @@ hooks with the key present.
 
 - SEC-002: finding, spec line: requirement 17, "The clone under test is the PR's head".
   On a pull request, the PR's hooks and scripts run inside a session that has
-  `ANTHROPIC_API_KEY` in its environment, so PR code can read the key. Transcripts
-  could also capture it. Fix:
+  the CI key in its environment, so PR code can read the key. Transcripts could also
+  capture it. Independently of the runner, a same-repo PR can edit
+  `agent-evals.yml` itself, because `pull_request` runs the PR's copy of the workflow.
+  Fix:
+  - a dedicated key in its own workspace, with a spend limit equal to the approved
+    budget, so a leak costs at most what's already approved (requirement 32);
   - only the owner asks for a PR run (requirement 14);
-  - transcripts are redacted (requirement 9);
-  - a spend limit on the key's workspace (requirement 30).
+  - transcripts are redacted (requirement 9).
 
-  This is the same class of exposure as the existing tracker row for `ai-review.yml`.
-  It's carried into Concerns.
+  This is the same exposure as the existing tracker row for `ai-review.yml`. It's
+  carried into Concerns.
 - SEC-002: no finding for the triage. It runs `main`'s code, loads no project settings
   from the PR (requirement 23), and has no write permission.
 - DEP-001: finding, spec line: requirement 16. Three new CI tools:
@@ -309,20 +339,29 @@ change doesn't touch.
 | MODEL-001 | A runtime rule, followed by analogy: the model is an exact ID chosen from the allowlist by use (requirement 19). |
 | GOV-006 | Each eval session is a fresh clone at one governance hash. |
 
-**`docs/records/security.md`:** this change adds no data store. The existing
-`ANTHROPIC_API_KEY` secret reaches two more workflows. Its "no secret reaches a session
-or trace" item is affected by the SEC-002 finding above.
+**`docs/records/security.md`:** this change adds no data store. It adds one secret,
+`AGENT_CI_ANTHROPIC_API_KEY`, used only by the two new workflows and limited by its
+workspace's spend limit (requirement 32). Its "no secret reaches a session or trace"
+item is affected by the SEC-002 finding above.
 
 **`app/AGENTS.md`:** not applicable; `app/` doesn't change.
 
 ## Concerns
 
-1. **The PR's code runs with the API key (SEC-002).** Testing a PR's agent setup means
-   running its hooks with the key in the session's environment. I can't fully meet
-   both "evaluate the PR's setup" and "no PR code near the key". The mitigations are
-   requirements 9, 14 and 30. They're adequate while the owner is the only author.
-   With a second contributor, run PR evals only from `workflow_dispatch` on a ref the
-   owner has reviewed.
+1. **A same-repo PR can reach the CI key (SEC-002).** It has two routes:
+   - the PR's hooks run in the eval session, which holds the key;
+   - the PR can edit `agent-evals.yml`, which `pull_request` runs as the PR has it.
+
+   The second route exists whatever the runner does. It's the exposure the tracker
+   already records for `ai-review.yml`. Closing it needs approval gates on secrets,
+   which private GitHub Free doesn't offer. Pull requests from forks never receive
+   secrets.
+
+   So the design limits the damage rather than the access. The key is dedicated, and
+   its workspace's spend limit equals the approved budget (requirement 32). Transcripts
+   are redacted (requirement 9). That's adequate while the owner and their agents are
+   the only authors. With a second contributor, run PR evals only from
+   `workflow_dispatch` on a ref the owner has reviewed.
 2. **Claude Code's sandbox may not start on GitHub's Ubuntu runners.** Ubuntu 24.04
    restricts unprivileged user namespaces, which `bubblewrap` needs. If the sandbox
    can't start, `failIfUnavailable: true` makes each session fail closed, and the run
