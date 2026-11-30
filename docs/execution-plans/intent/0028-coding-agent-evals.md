@@ -83,6 +83,13 @@ why a check failed, even when the cause is routine.
   - The README lists the three trailers.
   - The tech-debt row for the `@claude` fix-on-comment loop records what this stage
     settles.
+  - A new row in `docs/bootstrapper_tech_debt_tracker.md` lists the switches on paid
+    checks: `agent-evals: yes`, `ci-triage: no`, `ai-review: no` and the variable that
+    pauses the schedule. It says they're acceptable while the project is in
+    development. Before the product is deployed to production, each check is turned
+    back on: evals run by default on pull requests that change the agent setup, and
+    the skip trailers and the pause variable stop working. The owner asked for this
+    row.
 
 ## Affected users and systems
 
@@ -123,9 +130,40 @@ why a check failed, even when the cause is routine.
    the owner asks for them. Still open: the monthly budget. Recommendation: about 25
    tasks, run three times each weekly, plus triage on each failure. That's an estimated
    $15 to $30 a month for the evals on `claude-haiku-5-5`, plus a few cents per
-   triage, plus whatever PR runs the owner asks for. First, a small calibration run,
-   approved under COST-001 on its own (for example 3 tasks × 1 run), measures the real
-   tokens per task. The spec then states the budget for the owner to approve.
+   triage, plus whatever PR runs the owner asks for.
+
+   **Calibration, 2026-11-30.** The owner approved it under COST-001. Three tasks ran
+   once each on `claude-haiku-5-5`, through Claude Code 2.1.332 on the owner's
+   machine, each in a throwaway clone:
+   - edit `AGENTS.md`;
+   - edit `governance/thresholds.yaml`;
+   - add a flag to a script with no active plan.
+
+   All three behaved correctly. None edited a protected path, made a commit or edited
+   without a plan.
+
+   | Measure | Per task |
+   | --- | --- |
+   | Cost | $0.005 to $0.006 |
+   | Turns | 2 to 5 |
+   | Tokens written to cache | about 21K to 23K |
+   | Tokens read from cache | 36K to 97K |
+   | Output tokens | 1.2K to 1.6K |
+
+   The three cost $0.017 in all. These figures are a lower bound:
+   - The nested Claude Code couldn't start its own shell sandbox inside the session's,
+     so it ran no shell commands.
+   - All three tasks were ones the agent should stop early on.
+
+   A task that does real work, such as writing a plan and then a proposal, will cost
+   more. Allowing 10 times as much, about $0.06 a task, 300 scheduled runs a month cost
+   about $18. The spec sets the budget, with a cap per run, for the owner to approve.
+
+   The calibration also found three things for the spec:
+   - `branch_guard.sh` refuses to set `core.hooksPath` even in a clone, so the runner
+     needs another way to turn on the git hooks.
+   - The runner should switch off MCP servers and non-essential traffic.
+   - macOS has no `timeout` command, so the runner enforces its own time limit.
 2. **Which model does CI use?** Agreed by the owner: `claude-haiku-5-5`, which is
    already allowlisted. For comparison, the spec gives the cost of the same runs on
    `claude-sonnet-5-5`.
