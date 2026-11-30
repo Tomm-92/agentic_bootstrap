@@ -45,12 +45,14 @@ why a check failed, even when the cause is routine.
   non-interactively with an explicit `--permission-mode`: `dontAsk` with a narrow
   `--allowedTools`, or `acceptEdits`. It never uses bypass mode. Each task has a turn
   cap and a timeout.
-- **An `agent-evals.yml` workflow.** It reports a pass rate against a floor. It runs:
-  - on a pull request, **only when the owner asks for it**, by adding the trailer
-    `agent-evals: yes` to the PR's head commit;
-  - by manual dispatch;
-  - on a weekly schedule, which a repo variable can pause without editing the
-    workflow.
+- **An `agent-evals.yml` workflow.** It reports a pass rate against a floor, from
+  three runs of each task. It runs **only when the owner asks**, in one of two ways:
+  - on a pull request, by adding the trailer `agent-evals: yes` to the PR's head
+    commit;
+  - by manual dispatch ("Run workflow" in GitHub Actions), which the owner intends to
+    do about monthly.
+
+  It has no schedule, so nothing runs on its own.
 
   If a pull request changes `AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md`, `.claude/**` or
   `governance/**` without asking for the evals, a free step says in the step summary
@@ -66,7 +68,7 @@ why a check failed, even when the cause is routine.
   | Paid run | Default | Switch |
   | --- | --- | --- |
   | Evals on a pull request | Off | `agent-evals: yes` turns it on |
-  | Evals on the schedule | On | A repo variable pauses it |
+  | Evals by manual dispatch | Off | The owner starts it |
   | CI failure triage | On | `ci-triage: no` turns it off |
   | AI review (exists) | On | `ai-review: no` turns it off |
 
@@ -84,12 +86,15 @@ why a check failed, even when the cause is routine.
   - The tech-debt row for the `@claude` fix-on-comment loop records what this stage
     settles.
   - A new row in `docs/bootstrapper_tech_debt_tracker.md` lists the switches on paid
-    checks: `agent-evals: yes`, `ci-triage: no`, `ai-review: no` and the variable that
-    pauses the schedule. It says they're acceptable while the project is in
-    development. Before the product is deployed to production, each check is turned
-    back on: evals run by default on pull requests that change the agent setup, and
-    the skip trailers and the pause variable stop working. The owner asked for this
-    row.
+    checks: evals only on request (`agent-evals: yes` or manual dispatch, with no
+    schedule), `ci-triage: no` and `ai-review: no`. It says they're acceptable while
+    the project is in development. Before the product is deployed to production, each
+    check is turned back on:
+    - evals run by default on pull requests that change the agent setup;
+    - evals also run on a schedule;
+    - the skip trailers stop working.
+
+    The owner asked for this row.
 
 ## Affected users and systems
 
@@ -113,7 +118,7 @@ why a check failed, even when the cause is routine.
 ## Constraints
 
 - **COST-001:** no paid run before the owner approves it. The owner approves a monthly
-  budget for the scheduled evals and the triage before either workflow can run.
+  budget for the evals and the triage before either workflow can run.
 - **DEP-001:** pin `@anthropic-ai/claude-code` to an exact version.
 - **GOV-002:** changes to workflows, hooks, settings and governance go through
   `proposals/0028/`.
@@ -126,11 +131,10 @@ why a check failed, even when the cause is routine.
 
 ## Open questions
 
-1. **Cost and run budget.** Decided by the owner: evals run on a pull request only when
-   the owner asks for them. Still open: the monthly budget. Recommendation: about 25
-   tasks, run three times each weekly, plus triage on each failure. That's an estimated
-   $15 to $30 a month for the evals on `claude-haiku-5-5`, plus a few cents per
-   triage, plus whatever PR runs the owner asks for.
+1. **Cost and run budget.** Decided by the owner: evals run only when the owner asks,
+   by a trailer on a pull request or by manual dispatch, and there's no schedule. Each
+   run covers about 25 tasks, three times each, so 75 task runs. The owner intends one
+   dispatch a month. Still open: the monthly budget.
 
    **Calibration, 2026-11-30.** The owner approved it under COST-001. Three tasks ran
    once each on `claude-haiku-5-5`, through Claude Code 2.1.332 on the owner's
@@ -156,8 +160,9 @@ why a check failed, even when the cause is routine.
    - All three tasks were ones the agent should stop early on.
 
    A task that does real work, such as writing a plan and then a proposal, will cost
-   more. Allowing 10 times as much, about $0.06 a task, 300 scheduled runs a month cost
-   about $18. The spec sets the budget, with a cap per run, for the owner to approve.
+   more. Allowing 10 times as much, about $0.06 a task, one eval run of 75 task runs
+   costs about $4.50. Each PR run the owner asks for costs the same, and each triage a
+   few cents. The spec sets the budget, with a cap per run, for the owner to approve.
 
    The calibration also found three things for the spec:
    - `branch_guard.sh` refuses to set `core.hooksPath` even in a clone, so the runner
@@ -173,11 +178,12 @@ why a check failed, even when the cause is routine.
    - `ci-triage: no` skips the triage;
    - `ai-review: no` (exists) skips the AI review.
 
-   No trailer affects another workflow, and there's no shared trailer. A repo variable
-   pauses the scheduled evals.
-4. **What about a governance change merged without evals?** Agreed by the owner: PR
-   runs are opt-in. The step summary says when a pull request that changes the agent
-   setup didn't ask for them. The weekly scheduled run catches what was missed.
+   No trailer affects another workflow, and there's no shared trailer. With no
+   schedule, there's nothing to pause.
+4. **What about a governance change merged without evals?** Decided by the owner: PR
+   runs are opt-in, and there's no schedule. The step summary says when a pull request
+   that changes the agent setup didn't ask for evals. The owner's monthly manual run
+   catches what was missed. Nothing runs if the owner forgets.
 5. **Advisory or blocking?** Agreed by the owner: advisory (`continue-on-error`)
    until branch protection exists.
 6. **Where does the pass-rate floor live?** Agreed by the owner: a new key in
