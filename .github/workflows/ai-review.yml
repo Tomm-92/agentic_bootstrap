@@ -50,4 +50,4 @@ jobs:
         with:
           name: ai-review
           path: review.md
-          retention-days: 90
+          retention-days: 30

@@ -1,4 +1,7 @@
-"""Checks a proposed rules.yaml: only proven controls may become active, and nothing else moves."""
+"""Checks a proposed rules.yaml: only proven controls may become active, and nothing else moves.
+
+With `--since <base rules.yaml>`, as CI runs it, only the activations are checked.
+"""
 
 import sys
 from pathlib import Path
@@ -74,12 +77,34 @@ def problems(current: list[Rule], proposed: list[Rule], ledger: Ledger) -> list[
   return found
 
 
+def activations(current: list[Rule], proposed: list[Rule], ledger: Ledger) -> list[str]:
+  """Returns unproven activations and moves back to planned; other rule changes pass."""
+  # Matched on `by`, as the ledger is: a reworded active control needs its own ledger row.
+  was = {(r['id'], c['by']): c['status'] for r in current for c in r['controls']}
+  found = []
+  for rule in proposed:
+    for control in rule['controls']:
+      before = was.get((rule['id'], control['by']))
+      if control['status'] == 'active' and before != 'active':
+        found.append(_proven(rule['id'], control, ledger))
+      elif control['status'] == 'planned' and before == 'active':
+        found.append(f'{rule["id"]}: "{control["by"]}" moved from active to planned')
+  return [problem for problem in found if problem]
+
+
 if __name__ == '__main__':
   repo = Path(__file__).parent.parent
-  found = problems(
-    yaml.safe_load((repo / 'governance/rules.yaml').read_text())['rules'],
-    yaml.safe_load(Path(sys.argv[1]).read_text())['rules'],
-    read_ledger((repo / 'docs/records/governance_activation.md').read_text()),
+  rules = repo / 'governance/rules.yaml'
+  ledger = read_ledger((repo / 'docs/records/governance_activation.md').read_text())
+  if sys.argv[1] == '--since':
+    # CI: the base commit's catalogue against the working tree's.
+    current, proposed, check = Path(sys.argv[2]), rules, activations
+  else:
+    current, proposed, check = rules, Path(sys.argv[1]), problems
+  found = check(
+    yaml.safe_load(current.read_text())['rules'],
+    yaml.safe_load(proposed.read_text())['rules'],
+    ledger,
   )
   sys.stderr.write(''.join(f'{problem}\n' for problem in found))
   sys.stdout.write('The proposal passes.\n' if not found else '')

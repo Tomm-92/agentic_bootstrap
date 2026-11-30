@@ -250,7 +250,7 @@ governance file is written.
    then `git switch -c governance_bootstrap`. If the tree isn't
    clean, the changes come with you: leave them unchanged, include them in the
    Stage 1 checkpoint commit, and list them in the plan for the owner's review.
-3. **`docs/execution-plans/plan/active/`, `plan/completed/` and `docs/tech_debt_tracker.md`.** Put a
+3. **`docs/execution-plans/plan/active/`, `plan/completed/` and `docs/bootstrapper_tech_debt_tracker.md`.** Put a
    `.gitkeep` in both folders, because git drops an empty folder when the plan
    moves. Seed the tracker from "Known gaps".
 4. **`docs/execution-plans/plan/active/0001-bootstrap.md`.** The run's one plan:
@@ -529,6 +529,9 @@ SCOPE-001, SCOPE-002, EVID-001 (commit evidence).
    - `git commit` with `--no-verify` or `-n`, including combined flags such as `-nm`
    - `git config` changes to `core.hooksPath` (reading it stays allowed)
    - `git -c core.hooksPath=...`
+   - a paid-model command, unless the input's `permission_mode` is `default` (manual
+     mode, where the COST-001 `ask` rules prompt). A missing mode counts as not manual.
+     The commands are the ones the `ask` rules list, plus `eval_pass_rate`.
 
    Quoted text is an argument, so `git commit -m "explain -n"` stays allowed.
 8. **Claude Code sandbox (GOV-002).** Read
@@ -963,10 +966,11 @@ OBS-001, DATA-001 exporters.
 
 ## Stage 9: Operate and improve
 
-**Goal:** governance gets better from evidence, on a fixed cadence, and
-quality claims need proof.
+**Goal:** quality claims need proof, and the readiness review is ready for
+the owner. Learning from evidence is stage 6 of the SDLC handover, once the
+product agent has a workload with a baseline.
 
-**Rules:** QUAL-001, EVID-001 (review), DATA-001 (ORR).
+**Rules:** QUAL-001, DATA-001 (ORR).
 
 **Scope paths:** `docs/**`, `tests/governance/**`, `scripts/**`.
 
@@ -999,34 +1003,16 @@ quality claims need proof.
 
    Phase A05 adds the sandbox and output items. The owner signs the
    checklist off before each release.
-3. **`docs/records/evidence_review.md`.** The evidence review each sprint:
-   - Inputs: coding-agent transcripts, commit trailers, product-agent
-     session logs and governance logs, traces, alerts, the tech-debt
-     tracker, and PR review findings (a recurring Important finding is a
-     candidate rule or `AGENTS.md` change). Phase A05 adds verification
-     reports, eval trends and run records.
-   - Questions:
-     - Which rules were escalated most?
-     - Which were never triggered?
-     - Which behaviours did no rule cover?
-     - Is the approval rate near 100%?
-   - Output: rule-change proposals under `proposals/`, applied only through
-     owner PRs.
-4. **`scripts/evidence_report.py`.** Summarises the available evidence for
-   the review.
 
 ### Acceptance criteria
 
 - [ ] The QUAL-001 test passes.
-- [ ] The evidence report runs against real evidence: this run's commits and
-      plan, and a local session, which is a fake one (no `--real`) if Stage 6's
-      manual run is `deferred`.
 
 ### Ledger
 
-QUAL-001 as tested. EVID-001 review and DATA-001 ORR as `deferred`, with these
-owner checks: hold the first review, and sign off `docs/records/security.md`, each at "After the run"
-in `docs/bootstrap-implementation/agent_governance.md`.
+QUAL-001 as tested. DATA-001 ORR as `deferred`, with this owner check: sign off
+`docs/records/security.md` at "After the run" in
+`docs/bootstrap-implementation/agent_governance.md`.
 
 ---
 
@@ -1121,7 +1107,8 @@ rules, plus:
   `Bash(*pytest* -m integration*)`, `Bash(*local_session*--real*)`,
   `Bash(*adk run*)` and `Bash(*adk web*)`. An `ask` rule applies to every part of a
   compound command and prompts even in auto mode. It matches command text, so it
-  is a prompt for the usual forms, not a security boundary.
+  is a prompt for the usual forms, not a security boundary. Outside manual mode,
+  `branch_guard.sh` denies these commands instead.
 - Hooks: SessionStart and UserPromptSubmit → `governance_gate.sh`.
   PreToolUse `Edit|Write|NotebookEdit` → `governance_gate.sh`.
   PreToolUse `Bash` → `branch_guard.sh`.
@@ -1238,10 +1225,9 @@ confirm.
    The Stage 8 trace is outside the sandbox: `docker` can't run in an armed session, so
    run these from your own terminal.
 
-The first evidence review and the `docs/records/security.md` sign-off wait for
-`docs/bootstrap-implementation/agent_governance.md`, because they need a product agent's evidence and
-its data handling to be meaningful. EVID-001 review and DATA-001 ORR stay `planned` until
-then.
+The `docs/records/security.md` sign-off waits for
+`docs/bootstrap-implementation/agent_governance.md`, because it needs a product agent's data
+handling to be meaningful. DATA-001 ORR stays `planned` until then.
 
 Then continue with `docs/bootstrap-implementation/agent_governance.md` once the agent's
 purpose is known. Until then, normal working applies: **one plan per session**, and every change to
@@ -1487,7 +1473,6 @@ rules:
     controls:
       - {type: D, at: commit, by: Governance and Plan trailers enforced by commit-msg (S04), status: planned}
       - {type: D, at: runtime, by: durable session log with compaction off (S06), status: planned}
-      - {type: H, at: review, by: evidence review each sprint (S09), status: planned}
 
   # --- Secrets and data --------------------------------------------------
   - id: SEC-001
@@ -1643,7 +1628,7 @@ Copy these in Stage 2. The values are proposals; the owner confirms them.
 # Numeric limits enforced in code. Change process: governance/README.md.
 session_token_budget: 200000   # COST-001: total tokens per product-agent session
 max_fix_iterations: 3          # A03: executor retries after a failed verify
-retention_days: 90             # EVID-001: keep transcripts, sessions, traces, reports
+retention_days: 30             # EVID-001: keep transcripts, sessions, traces, reports
 eval_runs: 5                   # A04: runs per eval case (temperature is often not 0)
 eval_pass_rate_floor: 0.8      # A04: minimum pass rate across eval_runs
 severity_gate:                 # VER-001: per-severity outcome of verification
@@ -1800,6 +1785,9 @@ esac
 # must never commit straight to main, push, skip the git hooks or repoint them.
 # Matches anywhere in a compound command, through `git -C <dir>` and `git -c <x=y>`,
 # because a permission deny rule matches only the command's literal start.
+# COST-001. Paid-model commands run only in manual mode, where the ask rules prompt.
+# Auto mode's classifier isn't a cost control, and a subagent's input may carry no
+# mode, so anything but `default` is denied.
 input=$(cat)
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
 deny() {
@@ -1813,6 +1801,10 @@ git="git($s-[cC]$s[^[:space:]]+)*$s"
 plain=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<<"$cmd")
 
 [[ $plain =~ ${git}push([[:space:]]|$) ]] && deny 'GOV-002: agents never push; the owner pushes.'
+
+paid='pytest.*-m[[:space:]]*integration|local_session.*--real|adk[[:space:]]+(run|web)|eval_pass_rate'
+[[ $(jq -r '.permission_mode // empty' <<<"$input") != default && $plain =~ $paid ]] &&
+  deny "COST-001: paid-model commands run only in manual mode; record the check as deferred for the owner's terminal."
 
 shopt -s nocasematch
 key="['\"]?core\.hookspath"
@@ -2175,7 +2167,7 @@ otherwise. Re-check any you rely on after an upgrade.
 
 ## Known gaps
 
-Seed `docs/tech_debt_tracker.md` with these:
+Seed `docs/bootstrapper_tech_debt_tracker.md` with these:
 
 | Gap | Rule | Close by |
 | --- | --- | --- |
@@ -2183,13 +2175,13 @@ Seed `docs/tech_debt_tracker.md` with these:
 | Deny rules don't stop scripts that write files themselves. | GOV-002 | Stage 4 sandbox, live once the owner applies it |
 | The plan check proves a plan exists, not that edits stay in scope. | SCOPE-002 | Stage 4, live once the owner applies it |
 | Commit trailers are instructions, not checks. | GOV-004 | Stages 4 and 5, live once the owner sets `core.hooksPath` |
-| The prompt hook restates the governance hash and plan, not the rules' text, and nothing limits a coding session's length. | GOV-006 | Stage 9 evidence review: tighten if transcripts show drift late in sessions |
+| The prompt hook restates the governance hash and plan, not the rules' text, and nothing limits a coding session's length. | GOV-006 | Stage 6 of the SDLC handover: a session-length metric with a baseline, to spot drift late in sessions |
 | Coding agents other than Claude Code get checks, trailers, plan scope and protected paths at commit or in CI, not during the session. Nothing pins their governance hash per session, and nothing stops their pushes or commits on `main` until branch protection exists. | GOV-001, GOV-002, GOV-006, SCOPE-001 | Branch protection (see "When the repo changes") and owner review |
 | The edit gate checks scope only for the Edit, Write and NotebookEdit tools. A shell command can write outside `scope_paths`, because the sandbox blocks only protected paths. | SCOPE-002 | The CI scope check reports it at the pull request |
 | The CI scope check accepts any path that has a file in the plan's proposal folder, and trusts the plan's `scope_paths` as of the commit, so a plan can widen its own scope. | SCOPE-002 | Owner review of proposals and plan diffs |
 | CODEOWNERS, branch protection and required checks are unavailable on private GitHub Free with one author. | GOV-002, DEP-001 | See "When the repo changes" |
 | In Claude-only dev mode the reviewer has a different model ID but may be the same family as the planner and executor, so they can share blind spots. | REV-001 | Before production: move the reviewer to a different model family and run the eval suite (MODEL-001) |
-| All runtime rules are planned until the owner applies the activation proposal. | GOV-005 to QUAL-001 | Stages 6 to 10, then A01 to A06 in `docs/bootstrap-implementation/agent_governance.md` |
+| All runtime rules are planned until the owner applies the activation proposal. | GOV-005 to QUAL-001 | Stages 6 to 10, then A01 to A05 in `docs/bootstrap-implementation/agent_governance.md` |
 | The proposed sandbox can't be proven inside the run: only a session started under those settings shows the write refused. | GOV-002 | "After the run" step 3 |
 | `branch_guard.sh` reads command text, so `sh -c 'git push'`, aliases and `GIT_CONFIG_*` variables get past it, and a write to `.git/config` can repoint `core.hooksPath`. | GOV-002, GOV-004 | CI trailer check and owner review; consider adding `./.git/config` to `denyWrite` |
 | The sandbox blocks `docker`, so an armed session can't run the local stack or a verification sandbox. | GOV-002, SBX-001 | The owner runs the stack; phase A02 decides whether to exclude `docker` |

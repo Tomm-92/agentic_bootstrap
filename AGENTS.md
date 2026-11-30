@@ -18,14 +18,26 @@ framework's conventions.
 - On a conflict with governance or the plan, stop and ask.
 - Keep each session to one plan. Start a new session for the next plan, or when the
   governance hash changes (GOV-006).
-- Record assumptions, decisions and risks in the plan. Add deferred gaps to
-  `docs/tech_debt_tracker.md`.
+- Record assumptions, decisions and risks in the plan.
+- Add a row to a tech-debt tracker only when both are true: resolving the gap would
+  add real value now, and it can't be resolved in the current plan. If it can,
+  resolve it there. If it isn't needed, record that in the plan, not the tracker. If
+  it waits on a stage the handover already plans, note it in that stage's section. A
+  row goes in `docs/bootstrapper_tech_debt_tracker.md`, or in
+  `docs/agent_tech_debt_tracker.md` when the gap is specific to the product agent in
+  `app/` and would go away with a different one.
 - Never read, print or commit `.env` files (SEC-001).
 - Never set `Status: accepted` on an intent or spec. Only the owner accepts them.
+- Use auto mode only when the README's "When to use auto mode" allows it. Otherwise
+  use manual mode.
 
 ## Things agents get wrong
 
 When an agent makes the same mistake twice, propose a line for it here.
+
+- You can't see permission prompts. A command the user approved and one that ran
+  without a prompt return the same result. Ask the user whether a prompt appeared;
+  never report it yourself.
 
 ## Protected paths
 
@@ -116,11 +128,12 @@ tests/                  not a package: no `__init__.py` here or in subfolders
 docs/
   bootstrap-implementation/  the instructions that built this project
   execution-plans/      intents, specs, plans, their templates and the handover
-  records/              evidence review, quality score, security sign-off and activation ledger
+  records/              quality score, security sign-off and activation ledger
   diagrams/             governance controls diagram
-  tech_debt_tracker.md  deferred gaps
+  bootstrapper_tech_debt_tracker.md  deferred gaps in the bootstrap
+  agent_tech_debt_tracker.md         deferred gaps in the agent it builds
 governance/             rules, profile, thresholds, allowlists and tool tiers
-scripts/                local session, evidence report, activation and scope checks; not a package
+scripts/                local session, activation, scope and chain checks; not a package
 observability/          local telemetry stack
 proposals/              owner-applied changes to protected paths
 ```

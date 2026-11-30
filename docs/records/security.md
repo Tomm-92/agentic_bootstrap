@@ -7,7 +7,7 @@ sandbox and output items.
 
 ## Data handling and retention
 
-- [ ] `retention_days` in `governance/thresholds.yaml` is 90. Nothing expires evidence
+- [ ] `retention_days` in `governance/thresholds.yaml` is 30. Nothing expires evidence
       automatically, so the owner has decided how this is met for `.sessions/`, the stack's
       Docker volumes, CI artifacts and coding-agent transcripts.
 - [ ] Session logs live at `.sessions/sessions.db` (`scripts/local_session.py`) and
