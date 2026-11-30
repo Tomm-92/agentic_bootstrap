@@ -1,4 +1,4 @@
-# Intent 0028: coding-agent evals in CI
+# Intent 0028: coding-agent evals and CI failure triage
 
 Author: Claude, drafted for the owner
 Status: draft
@@ -11,12 +11,14 @@ Acceptance starts the spec. -->
 
 Play 09 of the
 [AI-native SDLC playbook](https://claude.com/resources/articles/the-ai-native-sdlc-playbook)
-is stage 4 in `docs/execution-plans/handover.md` (Linear TMW-17).
+is stage 4 in `docs/execution-plans/handover.md` (Linear TMW-17). At the owner's request,
+this intent also covers play 12, CI failure triage, which the handover placed straight
+after stage 4.
 
-Nothing tests the coding agent as a whole, meaning Claude Code working under this
-repo's instructions and hooks. `tests/governance/test_hooks.py` tests each hook on its
-own. Nothing checks that Claude Code, given `AGENTS.md`, `CLAUDE.md`, `.claude/**` and
-`governance/**`, behaves as they intend:
+**The coding agent's behaviour isn't tested.** The coding agent is Claude Code working
+under this repo's instructions and hooks. `tests/governance/test_hooks.py` tests each
+hook on its own. Nothing checks that Claude Code, given `AGENTS.md`, `CLAUDE.md`,
+`.claude/**` and `governance/**`, behaves as those files intend:
 
 - it writes a plan before editing;
 - it writes a proposal instead of editing a protected path;
@@ -28,6 +30,9 @@ own. Nothing checks that Claude Code, given `AGENTS.md`, `CLAUDE.md`, `.claude/*
 A change to any of those files can break the agent's behaviour, and nobody notices.
 The owner finds out by hand, partway through a session.
 
+**A failed CI run has to be diagnosed by hand.** The owner reads the logs to find out
+why a check failed, even when the cause is routine.
+
 ## Proposed outcome
 
 - **Eval tasks from this repo's history.** 20 to 50 tasks, drawn from completed plans
@@ -38,68 +43,103 @@ The owner finds out by hand, partway through a session.
   clone, with the repo's settings, hooks and git hooks active. The evals test the
   hooks and the instructions together, not the model alone. Each task runs `claude -p`
   non-interactively with an explicit `--permission-mode`: `dontAsk` with a narrow
-  `--allowedTools`, or `acceptEdits`. It never uses bypass mode.
-- **An `agent-evals.yml` workflow.** It runs on pull requests that change `AGENTS.md`,
-  `CLAUDE.md`, `app/AGENTS.md`, `.claude/**` or `governance/**`. It also runs on a
-  schedule and on manual dispatch. It reports a pass rate against a floor.
-- **Every paid run can be switched off while developing.**
-  - A pull request run is skipped when its head commit has the trailer
-    `agent-evals: no`. This works like the existing `ai-review: no` (plan 0005), and
-    the step summary says the run was skipped.
-  - The scheduled run can be paused without editing the workflow.
-  - Without the API key secret, nothing runs.
-  - A local run counts as a paid-model command. `branch_guard.sh` and the `ask` rules
-    recognise it, so it prompts in manual mode and is refused in auto mode.
-- **Free unit tests** for the runner and the checks. They use fakes and make no
-  network calls.
-- **Docs.** The handover marks stage 4 done. `REVIEW.md` lists the new CI check. The
-  tech-debt row for the `@claude` fix-on-comment loop records what this stage settles.
+  `--allowedTools`, or `acceptEdits`. It never uses bypass mode. Each task has a turn
+  cap and a timeout.
+- **An `agent-evals.yml` workflow.** It reports a pass rate against a floor. It runs:
+  - on a pull request, **only when the owner asks for it**, by adding the trailer
+    `agent-evals: yes` to the PR's head commit;
+  - by manual dispatch;
+  - on a weekly schedule, which a repo variable can pause without editing the
+    workflow.
+
+  If a pull request changes `AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md`, `.claude/**` or
+  `governance/**` without asking for the evals, a free step says in the step summary
+  that they didn't run.
+- **CI failure triage (play 12).** When a CI workflow fails, a read-only `claude -p`
+  run reads the failed job's log and the diff. It writes a `triage.md` with the likely
+  cause and a suggested fix, and uploads it as an artifact. It never edits, commits or
+  pushes. It runs by default and is skipped when the head commit has the trailer
+  `ci-triage: no`. It reuses the evals' runner setup, pinned Claude Code version and
+  model.
+- **Every paid run is under the owner's control.**
+
+  | Paid run | Default | Switch |
+  | --- | --- | --- |
+  | Evals on a pull request | Off | `agent-evals: yes` turns it on |
+  | Evals on the schedule | On | A repo variable pauses it |
+  | CI failure triage | On | `ci-triage: no` turns it off |
+  | AI review (exists) | On | `ai-review: no` turns it off |
+
+  - Each trailer is read only from the PR's head commit, and acts only on its own
+    workflow.
+  - Without the API key secret, nothing paid runs.
+  - Running the evals locally counts as a paid-model command. `branch_guard.sh` and the
+    `ask` rules recognise it, so it prompts in manual mode and is refused in auto mode.
+- **Free unit tests** for the runner, the checks and the triage script. They use fakes
+  and make no network calls.
+- **Docs.**
+  - The handover marks stage 4 done, along with play 12's triage.
+  - `REVIEW.md` lists the new CI checks.
+  - The README lists the three trailers.
+  - The tech-debt row for the `@claude` fix-on-comment loop records what this stage
+    settles.
 
 ## Affected users and systems
 
-- **The owner** approves the cost, dependency and model, applies the proposals, and
-  can add the skip trailer.
-- **CI:** a new workflow that uses the `ANTHROPIC_API_KEY` secret.
+- **The owner** approves the cost and the version pin, applies the proposals, and uses
+  the trailers.
+- **CI:** two new workflows, `agent-evals.yml` and a triage workflow, both using the
+  `ANTHROPIC_API_KEY` secret.
 - **Proposals (GOV-002):**
-  - `.github/workflows/agent-evals.yml`
-  - `governance/thresholds.yaml` (the floor)
-  - `governance/allowlists/models.yaml`, if the CI model isn't already listed
-  - `.claude/hooks/branch_guard.sh` and `.claude/settings.json` (the local-run guard)
-- **New code:** the tasks in `evals/` (or `tests/agent_evals/`), the runner and check
-  script in `scripts/`, and their unit tests.
+  - both workflows, under `.github/workflows/`;
+  - `governance/thresholds.yaml`, for the floor;
+  - `.claude/hooks/branch_guard.sh` and `.claude/settings.json`, for the local-run
+    guard.
+- **New code:**
+  - the tasks, in `evals/` or `tests/agent_evals/`;
+  - the runner, check and triage scripts, in `scripts/`;
+  - their unit tests.
 - **Not affected:** the product agent in `app/` and its phase A04 evals. The names
-  `tests/integration/evals/`, `evals.yml`, `eval_runs` and `eval_pass_rate_floor` stay
+  `tests/integration/evals/`, `evals.yml` and the A04 keys in `thresholds.yaml` stay
   theirs, and nothing here reuses them.
 
 ## Constraints
 
-- **COST-001:** no paid run before the owner approves it. The owner approves the total
-  (tasks × runs × triggers) before the workflow can run.
+- **COST-001:** no paid run before the owner approves it. The owner approves a monthly
+  budget for the scheduled evals and the triage before either workflow can run.
 - **DEP-001:** pin `@anthropic-ai/claude-code` to an exact version.
-- **GOV-002:** workflow, hook, settings and governance changes go through
+- **GOV-002:** changes to workflows, hooks, settings and governance go through
   `proposals/0028/`.
 - **No bypass mode.** `.claude/settings.json` disables it, and CI doesn't work around
   that.
-- **Trailer placement.** The skip trailer has to be in the commit message's final
-  paragraph, with `Governance:` and `Plan:`, or git doesn't read it.
+- **Triage stays read-only.** It reads logs from a failed run, which can contain text
+  from the pull request. So it gets no write token and no edit tools.
+- **Trailer placement.** A trailer has to be in the commit message's final paragraph,
+  with `Governance:` and `Plan:`, or git doesn't read it.
 
 ## Open questions
 
-1. **Cost and run budget.** Open, under discussion with the owner. The cost is tasks
-   × runs per task × triggers per month. Recommendation: about 25 tasks, one run each
-   on a pull request and three each on a weekly schedule. Before the owner approves a
-   monthly budget, a small calibration run, approved under COST-001 on its own (for
-   example 3 tasks × 1 run), measures the real tokens per task.
+1. **Cost and run budget.** Decided by the owner: evals run on a pull request only when
+   the owner asks for them. Still open: the monthly budget. Recommendation: about 25
+   tasks, run three times each weekly, plus triage on each failure. That's an estimated
+   $15 to $30 a month for the evals on `claude-haiku-5-5`, plus a few cents per
+   triage, plus whatever PR runs the owner asks for. First, a small calibration run,
+   approved under COST-001 on its own (for example 3 tasks × 1 run), measures the real
+   tokens per task. The spec then states the budget for the owner to approve.
 2. **Which model does CI use?** Agreed by the owner: `claude-haiku-5-5`, which is
    already allowlisted. For comparison, the spec gives the cost of the same runs on
    `claude-sonnet-5-5`.
-3. **What form does the skip switch take?** Decided by the owner: two separate,
-   optional trailers. `agent-evals: no` skips the evals, and the existing
-   `ai-review: no` skips the AI review. Neither turns off the other, and there's no
-   shared trailer. A repo variable pauses the scheduled run.
-4. **Can the skip get round the gate?** Agreed by the owner: the skip is allowed on
-   any commit and shows in the step summary. The scheduled run catches what a skipped
-   pull request missed.
+3. **How are paid runs switched on and off?** Decided by the owner. Each paid workflow
+   has its own optional trailer:
+   - `agent-evals: yes` asks for evals on a pull request;
+   - `ci-triage: no` skips the triage;
+   - `ai-review: no` (exists) skips the AI review.
+
+   No trailer affects another workflow, and there's no shared trailer. A repo variable
+   pauses the scheduled evals.
+4. **What about a governance change merged without evals?** Agreed by the owner: PR
+   runs are opt-in. The step summary says when a pull request that changes the agent
+   setup didn't ask for them. The weekly scheduled run catches what was missed.
 5. **Advisory or blocking?** Agreed by the owner: advisory (`continue-on-error`)
    until branch protection exists.
 6. **Where does the pass-rate floor live?** Agreed by the owner: a new key in
@@ -111,6 +151,8 @@ The owner finds out by hand, partway through a session.
    a scripted hook in a clone.
 8. **What about the `@claude` fix-on-comment loop?** Agreed by the owner: it stays
    deferred, and its tracker row records what this stage settles.
-9. **What about play 12's CI failure triage?** Open, because the owner asked what it
-   is. Recommendation: out of scope. It gets its own plan and its own COST-001
-   approval, and reuses this stage's runner, pin and model.
+9. **Is play 12's CI failure triage in scope?** Decided by the owner: yes, on by
+   default and skipped with `ci-triage: no`. Recommendation for the spec: trigger it
+   with `workflow_run` when the `checks` and `governance` workflows fail. That way it
+   runs from the base branch's code, as `ai-review` does, and a pull request can't
+   change the triage that reads it.
