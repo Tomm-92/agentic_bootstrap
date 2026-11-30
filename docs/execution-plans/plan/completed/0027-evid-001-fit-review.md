@@ -26,7 +26,7 @@ scope_paths:
 
 # Plan 0027: make EVID-001 fit this project
 
-Status: active. The owner approved it in plan mode on 2026-11-25.
+Status: done. The owner approved it in plan mode on 2026-11-25.
 
 <!-- Written to docs/execution-plans/plan/active/<ID>-<name>.md when the owner approves it
 in plan mode. Moved to docs/execution-plans/plan/completed/ when done. -->
@@ -117,7 +117,7 @@ Proposals in `proposals/0027/`, same relative paths:
 - [x] ruff, mypy, vulture and the unit and governance tests pass (verifier), with output
       pasted under Proof.
 - [x] Comment on Linear TMW-11 with the outcome and a link to the plan.
-- [ ] Move this plan to `completed/`, after the owner applies the proposals and records
+- [x] Move this plan to `completed/`, after the owner applies the proposals and records
       the activation step's first run (owner actions 2 and 3).
 
 ## Risks
@@ -174,6 +174,35 @@ Proposals in `proposals/0027/`, same relative paths:
   ```
 
   The xfail is the retention test, which waits for the owner's apply commit.
+- **The apply PR's governance run** (`agent-governance-rerun`, base `41be8b5`, head
+  `b79ba19`). The branch has never been merged, so the PR covers 47 commits, from plans
+  0021 to 0027.
+  - **CI scope check: failed**, on one commit only, from before this plan:
+
+    ```text
+    579bdead5b31 (plan 0024): .claude/agents/verifier.md is outside its scope_paths
+    579bdead5b31 (plan 0024): .claude/hooks/branch_guard.sh is outside its scope_paths
+    579bdead5b31 (plan 0024): .claude/hooks/checks_on_stop.sh is outside its scope_paths
+    579bdead5b31 (plan 0024): README.md is outside its scope_paths
+    579bdead5b31 (plan 0024): docs/bootstrap-implementation/agent_governance.md is outside its scope_paths
+    579bdead5b31 (plan 0024): docs/bootstrap-implementation/project_governance.md is outside its scope_paths
+    579bdead5b31 (plan 0024): tests/governance/test_hooks.py is outside its scope_paths
+    ```
+
+    `579bdea Port plans 0023 and 0024 onto the pre-A00 base` is the owner's port of
+    both plans, applied proposals included, in one commit trailed `Plan: 0024`.
+    `check_scope.py` accepts a protected path only through the named plan's
+    `scope_paths` or a `proposals/0024/` folder in the commit or its parent. Neither
+    folder exists there, and `test_hooks.py` is 0023's. It's a false positive, not a
+    scope breach. No commit from 0027 is reported. The owner chose to merge despite this
+    failure. Rewriting the 33 later commits, or changing the checker for a one-off port,
+    wasn't worth the risk.
+  - **Activation check: passed** (spec requirement 27), in run 46504564245. `rules.yaml`
+    differs from the base, so the step ran `check_activation.py --since` against the
+    base catalogue, and printed `The proposal passes.`, exit 0. The base is the
+    branch's start, not the pre-apply commit, so the check covered the activations of
+    plans 0021 to 0027, not only this plan's removal. It matches the proof copy's
+    prediction.
 
 ## Decisions
 
