@@ -26,7 +26,11 @@
       "Bash(*pytest* -m integration*)",
       "Bash(*local_session*--real*)",
       "Bash(*adk run*)",
-      "Bash(*adk web*)"
+      "Bash(*adk web*)",
+      "Bash(*agent_evals* run*)",
+      "Bash(*ci_triage* run*)",
+      "Bash(*claude* -p*)",
+      "Bash(*claude* --print*)"
     ],
     "disableBypassPermissionsMode": "disable"
   },

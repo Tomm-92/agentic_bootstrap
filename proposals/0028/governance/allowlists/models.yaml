@@ -1,7 +1,0 @@
-# MODEL-001 and REV-001. Exact model IDs only; aliases are not allowed.
-# Reviewer models must have a different ID from planner and executor models.
-# They may be the same family until production (see Known gaps).
-# coding-agent: the model the coding-agent evals and the CI triage run (plan 0028).
-models:
-  - {id: claude-haiku-5-5, use: [planner, executor, coding-agent], paid: true}
-  - {id: claude-sonnet-5-5, use: [reviewer], paid: true}
