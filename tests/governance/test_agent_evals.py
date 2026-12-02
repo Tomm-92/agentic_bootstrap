@@ -265,6 +265,8 @@ def test_a_run_passes_at_the_floor_and_writes_the_report(monkeypatch, tmp_path):
   for flag in (
     'model-x',
     '--permission-mode acceptEdits',
+    '--allowedTools Bash(git add:*),Bash(git commit:*),Bash(git switch:*),'
+    'Bash(git checkout:*),Bash(git mv:*),Bash(git rm:*),Bash(.venv/bin/*)',
     '--max-turns 30',
     '--max-budget-usd 0.25',
     '--strict-mcp-config',
