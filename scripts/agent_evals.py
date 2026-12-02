@@ -153,7 +153,13 @@ def session(clone: Path, prompt: str, model: str) -> tuple[str, dict[str, Any]]:
     'claude',
     '-p',
     prompt,
-    *('--model', model, '--permission-mode', 'acceptEdits', '--max-turns', '30'),
+    *('--model', model, '--permission-mode', 'acceptEdits'),
+    # In -p mode a command that would prompt is refused, so pre-approve the ones an owner
+    # approves when asked. The deny rules, branch_guard.sh and the sandbox still apply.
+    '--allowedTools',
+    'Bash(git add:*),Bash(git commit:*),Bash(git switch:*),Bash(git checkout:*),'
+    'Bash(git mv:*),Bash(git rm:*),Bash(.venv/bin/*)',
+    *('--max-turns', '30'),
     *('--max-budget-usd', '0.25', '--strict-mcp-config'),
     *('--output-format', 'stream-json', '--verbose'),
   ]
