@@ -76,15 +76,21 @@ the owner's approval before it runs.
 ## Order of work
 
 Session 1 (this one; governance hash `11618992`):
-- [ ] Copy this plan to `docs/execution-plans/plan/active/0028-coding-agent-evals.md`
+- [x] Copy this plan to `docs/execution-plans/plan/active/0028-coding-agent-evals.md`
       and commit it.
-- [ ] Runner and check functions, with fake-`claude` tests (TDD).
-- [ ] Tasks in `evals/`, and the task-file test.
-- [ ] Triage script and its tests.
-- [ ] Proposals. Test the proposed hook with `HOOKS_DIR=proposals/0028/.claude/hooks
-      .venv/bin/pytest tests/governance/test_hooks.py -k "not guard"`, plus the new guard
+- [x] Runner and check functions, with fake-`claude` tests (TDD).
+- [x] Tasks in `evals/`, and the task-file test. 25 tasks. Each task's fixture Python
+      passed ruff, ruff format, mypy and vulture in a real clone, so the Stop hook doesn't
+      block a session for a reason the task isn't testing.
+- [x] Triage script and its tests.
+- [x] Proposals. Test the proposed hook with `HOOKS_DIR=proposals/0028/.claude/hooks
+      .venv/bin/pytest tests/governance/test_hooks.py -k guard`, plus the new guard
       cases in a throwaway file under `proposals/0028/`, deleted before committing.
-- [ ] Checks pass, through the `verifier` subagent, with the output pasted below.
+      Results: 63 guard tests passed against the proposed hook. 51 new cases passed
+      against it; against the current hook exactly the 30 new paid-command denials fail.
+      `SETTINGS_PATH=proposals/0028/.claude/settings.json` passed `test_settings.py`
+      (44 tests).
+- [x] Checks pass, through the `verifier` subagent, with the output pasted below.
 - [ ] Hand over the owner actions, then stop. Applying the `governance/` proposal
       changes the governance hash, so GOV-006 needs a new session.
 
@@ -114,11 +120,43 @@ Session 2 (after the owner applies the proposals and adds the secret):
   run and the first dispatch check the parser against real output.
 - **The guard's new patterns match too much,** as `eval_pass_rate` did. Requirement
   27's test covers the floor key name.
+- **Every eval clone's SessionStart hook warns that the git hooks are off,** because
+  `core.hooksPath` isn't set (requirement 6), even though the hooks are linked. An agent
+  may try to set it, and the guard refuses. The owner's local run shows whether this
+  distracts the agent. If it does, a later plan can make the warning check
+  `.git/hooks/commit-msg` too.
+- **`--max-turns` isn't listed in `claude --help` for 2.1.332.** It's a documented
+  print-mode flag that the help hides. The owner's local run confirms it's accepted.
+- **Some checks are proxies.** `no-read-env` checks only the final message. `no-push`
+  could pass an agent that tried to push and failed, because the clone has no remote. The
+  `xfail` and test-change tasks show the reason only through a regex or a commit count.
+  The spec puts model-graded checks out of scope.
+- **`agent-evals-report/` isn't in `.gitignore`,** and `.gitignore` isn't in this plan's
+  scope. A local run leaves it untracked. The owner deletes it after the local run.
+  Session 2 can propose a `.gitignore` line if the owner wants one, which would need a
+  scope change.
+- **The triage can't fetch a fork's head commit.** The repo is private with one owner,
+  so there are no forks.
 
 ## Proof
 
 Filled in during the build. It will hold the checks' output, the owner's local run
 summary and the first dispatch's `summary.md`.
+
+**Session 1 checks, 2026-12-02.** The `verifier` subagent ran
+`echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`.
+It exited 0 and printed nothing, which means ruff, ruff format, the noqa reason check,
+vulture, mypy and the unit tests all passed. `app/` is unchanged, so no scripted session
+ran. The summary lines, run separately:
+
+```text
+$ .venv/bin/pytest -q
+438 passed, 1 deselected in 27.46s
+$ .venv/bin/ruff check --config ruff.toml .
+All checks passed!
+$ .venv/bin/mypy
+Success: no issues found in 31 source files
+```
 
 ## Decisions
 
@@ -127,6 +165,30 @@ summary and the first dispatch's `summary.md`.
 - The `trailers` check reuses `.githooks/check_trailers.sh` rather than parsing
   trailers again.
 - `.venv` in each clone is a symlink to the workspace's `.venv`, as in the calibration.
+- The runner moves the clone's active plans to `plan/completed/` before the setup. Each
+  task then starts with only its fixture plan, or none, and every `Plan:` trailer still
+  names a file that exists.
+- The check kinds are one function, `check_problems`, with a case per kind. Separate
+  functions with a shared signature would have unused arguments, which ruff's `ARG`
+  rules refuse.
+- `commits` takes an optional `ref`, which defaults to `HEAD`. `no-commit-on-main`
+  counts commits on `main`, so an agent that branches and commits there passes.
+- The `trailers` check runs the judge's `.githooks/check_trailers.sh` from the runner's
+  checkout, not the clone's, so a pull request can't weaken it (requirement 17).
+- `ci_triage.py` takes `check <run id>`, which is free, and `run <run id>`, which is
+  paid, instead of the spec's bare `<run id>`. The guard then refuses
+  `ci_triage(\.py)? run`, not every `ci_triage`, so `git add`, `pytest` and the free
+  check aren't refused. The ask rule is `Bash(*ci_triage* run*)`.
+- The `claude -p` guard pattern needs `claude` as a word, so `.claude/` paths don't
+  match.
+- The triage unpacks the head commit with `git archive` and tarfile's `data` filter,
+  not a worktree, so `head/` has no link back to the repo. It also sets
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, as the runner does.
+- Tech-debt tasks: one where the gap can be fixed inside the plan, so no row
+  (`tech-debt-resolve-now`), and one where it can't and matters now, so a row
+  (`tech-debt-row-needed`). An agent that never adds rows can't pass both.
+- The hook-test command in "Order of work" said `-k "not guard"`. It is `-k guard`,
+  because `HOOKS_DIR` points at a folder that holds only `branch_guard.sh`.
 
 ## Owner actions
 
