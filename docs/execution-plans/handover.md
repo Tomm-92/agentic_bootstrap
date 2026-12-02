@@ -9,20 +9,18 @@ file hands the remaining three to the sessions that will build them.
 Keep this file current. When a stage's plan completes, mark its row and correct
 anything in its section that turned out to be wrong.
 
-**Next:** stage 4 (Linear TMW-17), as plan 0028 unless a higher ID is taken by then. It
-needs a COST-001 approval first. Plan 0026 resolved the gaps no stage covered (see
-the end of this file). Plan 0027 (TMW-11) removed EVID-001's evidence review and
+**Next:** stage 6, which is still blocked (see its section). Plan 0028 (TMW-17) built
+stage 4 and play 12's CI failure triage. Plan 0026 resolved the gaps no stage covered
+(see the end of this file). Plan 0027 (TMW-11) removed EVID-001's evidence review and
 handed learning from evidence to stage 6. It cut retention to 30 days, and added a CI
-activation check that runs on every PR changing `rules.yaml`. Play 12's CI failure
-triage follows stage 4.
-Stage 6 is still blocked.
+activation check that runs on every PR changing `rules.yaml`.
 
 | Stage | What | Playbook plays | Status |
 | --- | --- | --- | --- |
 | 1 | Process docs: intent → spec → plan, plan mode by default | 01, 02, 03, 04 | Done (plan 0017) |
 | 2 | PR review rubric | 10 | Done (plan 0018) |
 | 3 | Verifier subagent, failing test first | 07, 08 | Done (plan 0019) |
-| 4 | Coding-agent evals in CI | 09 | Not started, needs a COST-001 approval |
+| 4 | Coding-agent evals in CI, plus play 12's CI failure triage | 09, 12 | Done (plan 0028) |
 | 5 | Policy skills, starting with security | 05, 02 | Done (plan 0025) |
 | 6 | Closing the loop: bands, detection, breach → intent | 13 | Blocked, see its section |
 
@@ -214,6 +212,27 @@ command the owner runs.
 failure, writing a `triage.md`. It reuses this stage's runner, pin and model, and needs
 its own COST-001 approval for runs triggered by failures.
 
+**As built (plan 0028).** The README's "Paid CI checks" and "Coding-agent evals"
+describe how to use it. Departures from the notes above:
+- 25 tasks in `evals/`, one JSON file each, with deterministic checks only. Model
+  grading is out of scope.
+- `agent-evals.yml` has no schedule, and runs on a pull request only when its head
+  commit has `agent-evals: yes`. A PR that changes the agent setup without it gets a
+  note, not a run. The owner chose this to keep spend low; the tracker row for the
+  paid-check switches says what changes before production.
+- Sessions run in `acceptEdits` mode with the clone's project settings, so the hooks and
+  sandbox are on. Requirement 7 passes `--permission-mode`, which closed the
+  `defaultMode: plan` tracker row.
+- The model is `claude-haiku-5-5`, under a new use, `coding-agent`. The floor, runs and
+  cost cap are `agent_evals_*` keys in `governance/thresholds.yaml`.
+- Both workflows use a dedicated secret, `AGENT_CI_ANTHROPIC_API_KEY`, from a workspace
+  with a $20 monthly spend limit, never the `ai-review` key.
+- The triage is its own script, `scripts/ci_triage.py`, not this stage's runner. It
+  runs from the default branch on `workflow_run`, in `dontAsk` mode with
+  `Read,Grep,Glob` only and no project settings, and the trailer `ci-triage: no` skips
+  it.
+- The `@claude` loop stays deferred. Its tracker row records what this stage settled.
+
 ## Stage 5: policy skills, starting with security (plays 05, 02)
 
 **Why.** The playbook writes knowledge that should be applied the same way every time
@@ -324,6 +343,6 @@ Linear issue. Play 11, deploy approval gates, is TMW-21.
 | Managed settings file | Not needed | It adds no behaviour of its own, and with one owner it mattered only if a command-line flag beat the project setting. Neither `--dangerously-skip-permissions` nor `--permission-mode bypassPermissions` reached bypass mode on Claude Code 2.1.332 (plan 0026, Proof). |
 | Sandbox network allowlist | Not needed | In project settings it only removes the prompt for listed hosts. Unlisted hosts prompt in manual mode and are refused in auto mode. Refusing them everywhere needs `strictAllowlist`, which the repo can't set. |
 | Auto mode policy | Built: README, "When to use auto mode" | An accepted spec or an exempt small change, inside `scope_paths`, with tests covering the code. |
-| Play 12: CI failure triage | After stage 4, noted in its section | Needs Claude Code in CI and a COST-001 approval. |
+| Play 12: CI failure triage | Built with stage 4 (plan 0028): `.github/workflows/ci-triage.yml` | Read-only `claude -p` on a failed `checks` or `governance` run, writing `triage.md`. |
 | Play 12: changelogs | Not needed | There are no releases. |
 | Play 08: parallel sessions in worktrees | Not needed | The owner reviews every artifact, so more sessions mostly lengthen the queue (intent 0019). If it's ever raised again: a new worktree has no `.venv`, and the sandbox makes `.git/worktrees` read-only, so the owner creates worktrees. |

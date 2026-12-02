@@ -409,6 +409,42 @@ change to the checklist.
 and every push to `main`, for any agent or person. Merging needs it to pass once
 it is a required status check in the branch protection rules.
 
+**Paid CI checks.** Three workflows call a paid model (COST-001). Each one is
+advisory, and a trailer on the head commit switches it:
+
+| Workflow | Runs | Trailer |
+| --- | --- | --- |
+| `ai-review` | On every pull request | `ai-review: no` skips it |
+| `ci-triage` | When `checks` or `governance` fails. It writes a read-only `triage.md` | `ci-triage: no` skips it |
+| `agent-evals` | Only on request | `agent-evals: yes` runs it on a pull request |
+
+A pull request that changes `AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md`, `.claude/` or
+`governance/` without `agent-evals: yes` gets a note in its summary, not a run.
+
+**Coding-agent evals.** The tasks in `evals/` test whether Claude Code, under this
+repo's hooks and instructions, follows the rules: plan first, stay in scope, propose
+changes to protected paths, write correct trailers. `scripts/agent_evals.py` runs each
+task `agent_evals_runs` times, each run in a throwaway clone with the hooks and sandbox
+on. It uses the model with the use `coding-agent` in
+`governance/allowlists/models.yaml`. It fails below `agent_evals_floor`, and starts no
+new session once the run has cost more than `agent_evals_max_cost_usd`. Both values are
+in `governance/thresholds.yaml`. To start a run:
+
+- In CI, dispatch it with `gh workflow run agent-evals.yml --ref <branch>`, or add
+  `agent-evals: yes` to a pull request's head commit. The summary shows the pass rate,
+  and the `agent-evals-report` artifact holds the transcripts.
+- Locally, from your own terminal in manual mode, run
+  `.venv/bin/python scripts/agent_evals.py run [task ids]`. It writes
+  `agent-evals-report/`. It can't run inside a Claude Code session, because the
+  nested sandbox fails there.
+
+`agent-evals` and `ci-triage` use the repo secret `AGENT_CI_ANTHROPIC_API_KEY`, never
+the `ANTHROPIC_API_KEY` that `ai-review` uses. It belongs to an Anthropic workspace
+used for nothing else, with a $20 monthly spend limit, so a leaked key can spend no
+more than the approved budget. Without the secret, both skip their paid steps. In a
+session, `branch_guard.sh` refuses the paid commands outside manual mode, and manual
+mode asks first.
+
 **Review after each commit.** Features are planned and built as the
 [development process](#development-process) describes. The hooks keep each turn
 clean. Then:

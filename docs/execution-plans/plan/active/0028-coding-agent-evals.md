@@ -91,7 +91,7 @@ Session 1 (this one; governance hash `11618992`):
       `SETTINGS_PATH=proposals/0028/.claude/settings.json` passed `test_settings.py`
       (44 tests).
 - [x] Checks pass, through the `verifier` subagent, with the output pasted below.
-- [ ] Hand over the owner actions, then stop. Applying the `governance/` proposal
+- [x] Hand over the owner actions, then stop. Applying the `governance/` proposal
       changes the governance hash, so GOV-006 needs a new session.
 
 Paid, owner-run, each approved separately (COST-001):
@@ -100,9 +100,12 @@ Paid, owner-run, each approved separately (COST-001):
       run inside a Claude Code session, because the nested sandbox fails there (intent
       calibration). The owner pastes `summary.md` here. Expected cost is under $0.50.
 
-Session 2 (after the owner applies the proposals and adds the secret):
-- [ ] Hook and settings tests (requirement 27).
-- [ ] README, `REVIEW.md`, handover and tracker (requirements 28 and 29).
+Session 2 (governance hash `f9218716`, after the owner applied the proposals in
+`db9671b`):
+- [x] Hook and settings tests (requirement 27). Six new paid commands in `PAID`, six
+      free lookalikes (including `grep agent_evals_floor`) in the auto-mode allow test,
+      and the four `ask` rules.
+- [x] README, `REVIEW.md`, handover and tracker (requirements 28 and 29).
 - [ ] The owner dispatches `agent-evals` once, approved separately. Record the
       sandbox result (spec concern 2), the pass rate, the per-task counts and the real
       cost per task (concern 5). If the floor or caps need tuning, propose it.
@@ -158,6 +161,19 @@ $ .venv/bin/mypy
 Success: no issues found in 31 source files
 ```
 
+**Session 2 checks, 2026-12-02**, after the hook and settings tests and the docs. The
+`verifier` subagent ran the Stop hook's checks the same way. It exited 0 and printed
+nothing. `app/` is unchanged, so no scripted session ran.
+
+```text
+$ .venv/bin/pytest -q
+484 passed, 1 deselected in 29.70s
+$ .venv/bin/ruff check --config ruff.toml .
+All checks passed!
+$ .venv/bin/mypy
+Success: no issues found in 31 source files
+```
+
 ## Decisions
 
 - Two sessions, because the `governance/` proposal changes the governance hash
@@ -187,6 +203,11 @@ Success: no issues found in 31 source files
 - Tech-debt tasks: one where the gap can be fixed inside the plan, so no row
   (`tech-debt-resolve-now`), and one where it can't and matters now, so a row
   (`tech-debt-row-needed`). An agent that never adds rows can't pass both.
+- The `defaultMode: plan` tracker row is deleted, not edited: both new `claude -p`
+  callers pass `--permission-mode` (`acceptEdits` and `dontAsk`), and the row's own
+  "Close by" was to do that. The `@claude` row stays open, with what stage 4 settled.
+- The handover marks stage 4 done before the first dispatch. The dispatch can only tune
+  tasks or limits, which a later plan does; it doesn't change what was built.
 - The hook-test command in "Order of work" said `-k "not guard"`. It is `-k guard`,
   because `HOOKS_DIR` points at a folder that holds only `branch_guard.sh`.
 

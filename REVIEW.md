@@ -37,6 +37,8 @@ Report at most five Nits per review. Summarise the rest as a count.
   - the rule and profile schema tests
   - commit trailers, the plan scope check and the intent, spec and plan chain check
   - the security checks in the checklist's "Already enforced, don't report" list
+- The coding-agent evals (`agent-evals`) and the CI failure triage (`ci-triage`), and
+  their reports. They are separate advisory checks with their own output.
 
 ## Output
 
