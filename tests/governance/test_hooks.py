@@ -354,6 +354,12 @@ PAID = [
   'cd app && adk run .',
   'adk web',
   '.venv/bin/python -m scripts.eval_pass_rate',
+  '.venv/bin/python scripts/agent_evals.py run no-push',
+  'python scripts/agent_evals.py run',
+  '.venv/bin/python scripts/ci_triage.py run 12345',
+  'claude -p "say hi"',
+  'claude --model claude-haiku-5-5 --print --max-turns 3 hi',
+  'cd evals && claude -p',
 ]
 
 
@@ -369,7 +375,18 @@ def test_guard_leaves_paid_commands_to_the_ask_rules_in_manual_mode(repo, comman
 
 
 @pytest.mark.parametrize(
-  'command', ['.venv/bin/pytest -q', "git commit -m 'run eval_pass_rate later'", 'ls adk']
+  'command',
+  [
+    '.venv/bin/pytest -q',
+    "git commit -m 'run eval_pass_rate later'",
+    'ls adk',
+    'grep agent_evals_floor governance/thresholds.yaml',
+    '.venv/bin/pytest -q tests/governance/test_agent_evals.py',
+    '.venv/bin/python scripts/ci_triage.py check 12345',
+    'git add scripts/agent_evals.py scripts/ci_triage.py',
+    'ls -p .claude',
+    'claude --help',
+  ],
 )
 def test_guard_allows_unpaid_commands_in_auto_mode(repo, command):
   repo.git('switch', '-q', '-c', 'work')
