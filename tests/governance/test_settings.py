@@ -93,6 +93,10 @@ def test_other_deny_rules_are_kept(rule):
     'Bash(*local_session*--real*)',
     'Bash(*adk run*)',
     'Bash(*adk web*)',
+    'Bash(*agent_evals* run*)',
+    'Bash(*ci_triage* run*)',
+    'Bash(*claude* -p*)',
+    'Bash(*claude* --print*)',
   ],
 )
 def test_paid_model_runs_ask_first(rule):

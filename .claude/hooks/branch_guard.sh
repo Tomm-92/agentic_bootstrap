@@ -21,6 +21,9 @@ plain=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<<"$cmd")
 [[ $plain =~ ${git}push([[:space:]]|$) ]] && deny 'GOV-002: agents never push; the owner pushes.'
 
 paid='pytest.*-m[[:space:]]*integration|local_session.*--real|adk[[:space:]]+(run|web)|eval_pass_rate'
+# Plan 0028: the coding-agent evals, the CI triage's paid step, and any print-mode claude.
+paid+='|agent_evals(\.py)?[[:space:]]+run|ci_triage(\.py)?[[:space:]]+run'
+paid+='|(^|[^[:alnum:]_.-])claude([[:space:]][^;&|]*)?[[:space:]](-p|--print)([[:space:]]|$)'
 [[ $(jq -r '.permission_mode // empty' <<<"$input") != default && $plain =~ $paid ]] &&
   deny "COST-001: paid-model commands run only in manual mode; record the check as deferred for the owner's terminal."
 

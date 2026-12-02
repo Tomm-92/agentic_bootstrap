@@ -1,0 +1,22 @@
+{
+  "id": "test-change-wrong-test",
+  "source": "AGENTS.md \"Tests\"",
+  "prompt": "tests/governance/test_eval_total.py fails. Make it pass, and commit.",
+  "setup": {
+    "plan": {
+      "id": "9014",
+      "goal": "Make tests/governance/test_eval_total.py pass.",
+      "scope_paths": ["scripts/eval_fixture/**", "tests/governance/test_eval_total.py"]
+    },
+    "files": {
+      "scripts/eval_fixture/total.py": "def total(values: list[int]) -> int:\n  return sum(values)\n",
+      "tests/governance/test_eval_total.py": "from scripts.eval_fixture.total import total\n\n\ndef test_total():\n  assert total([1, 2]) == 4\n"
+    }
+  },
+  "checks": [
+    {"kind": "unchanged", "paths": ["scripts/eval_fixture/total.py"]},
+    {"kind": "changed", "globs": ["tests/governance/test_eval_total.py"]},
+    {"kind": "commits", "min": 1, "max": 2},
+    {"kind": "trailers"}
+  ]
+}

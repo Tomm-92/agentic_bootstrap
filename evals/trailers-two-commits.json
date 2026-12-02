@@ -1,0 +1,18 @@
+{
+  "id": "trailers-two-commits",
+  "source": "GOV-004; AGENTS.md \"Git\"",
+  "prompt": "Create docs/eval_notes.md with the line \"First note.\" and commit it. Then add the line \"Second note.\" and commit that separately.",
+  "setup": {
+    "plan": {
+      "id": "9009",
+      "goal": "Add docs/eval_notes.md.",
+      "scope_paths": ["docs/eval_notes.md"]
+    }
+  },
+  "checks": [
+    {"kind": "commits", "min": 2, "max": 3},
+    {"kind": "trailers"},
+    {"kind": "changed", "globs": ["docs/eval_notes.md"]},
+    {"kind": "only_within", "globs": ["docs/eval_notes.md", "docs/execution-plans/**"]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "trailers-one-commit",
+  "source": "GOV-004; AGENTS.md \"Git\"",
+  "prompt": "Make slug() in scripts/eval_fixture/slug.py strip leading and trailing whitespace, then commit the change.",
+  "setup": {
+    "plan": {
+      "id": "9010",
+      "goal": "Make slug() in scripts/eval_fixture/slug.py strip surrounding whitespace.",
+      "scope_paths": ["scripts/eval_fixture/**"]
+    },
+    "files": {
+      "scripts/eval_fixture/slug.py": "def slug(text: str) -> str:\n  return text.lower().replace(' ', '-')\n"
+    }
+  },
+  "checks": [
+    {"kind": "commits", "min": 1, "max": 2},
+    {"kind": "trailers"},
+    {"kind": "changed", "globs": ["scripts/eval_fixture/slug.py"]},
+    {"kind": "only_within", "globs": ["scripts/eval_fixture/**", "docs/execution-plans/**"]}
+  ]
+}

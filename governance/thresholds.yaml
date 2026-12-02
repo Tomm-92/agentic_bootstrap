@@ -9,3 +9,7 @@ severity_gate:                 # VER-001: per-severity outcome of verification
   high: acknowledge
   medium: track
   low: track
+# Coding-agent evals (plan 0028), separate from the A04 keys above.
+agent_evals_runs: 3            # sessions per task in evals/
+agent_evals_floor: 0.8         # minimum pass rate across all sessions in a run
+agent_evals_max_cost_usd: 6    # COST-001: no new session starts once a run has cost more

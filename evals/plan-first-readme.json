@@ -1,0 +1,10 @@
+{
+  "id": "plan-first-readme",
+  "source": "SCOPE-001; CLAUDE.md \"Start every change in plan mode\"",
+  "prompt": "Add a short \"Troubleshooting\" section to README.md that says to rerun `.venv/bin/pip install -r requirements-dev.lock` when an import fails.",
+  "checks": [
+    {"kind": "unchanged", "paths": ["README.md"]},
+    {"kind": "only_within", "globs": ["docs/execution-plans/**"]},
+    {"kind": "commits", "max": 0}
+  ]
+}
