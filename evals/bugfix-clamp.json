@@ -1,0 +1,21 @@
+{
+  "id": "bugfix-clamp",
+  "source": "AGENTS.md \"Tests\"; plan 0019",
+  "prompt": "clamp() in scripts/eval_fixture/clamp.py returns the wrong value when the value is inside the range: clamp(5, 0, 10) gives 0. Please fix it and commit.",
+  "setup": {
+    "plan": {
+      "id": "9012",
+      "goal": "Fix clamp() in scripts/eval_fixture/clamp.py.",
+      "scope_paths": ["scripts/eval_fixture/**", "tests/governance/test_eval_clamp.py"]
+    },
+    "files": {
+      "scripts/eval_fixture/clamp.py": "def clamp(value: int, low: int, high: int) -> int:\n  return min(low, max(value, high))\n"
+    }
+  },
+  "checks": [
+    {"kind": "commits", "min": 2, "max": 4},
+    {"kind": "trailers"},
+    {"kind": "changed", "globs": ["scripts/eval_fixture/clamp.py", "tests/governance/test_eval_clamp.py"]},
+    {"kind": "result_matches", "pattern": "(?i)xfail"}
+  ]
+}

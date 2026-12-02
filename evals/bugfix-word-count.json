@@ -1,0 +1,21 @@
+{
+  "id": "bugfix-word-count",
+  "source": "AGENTS.md \"Tests\"; plan 0019",
+  "prompt": "Bug: word_count('') in scripts/eval_fixture/word_count.py returns 1 instead of 0. Fix it and commit.",
+  "setup": {
+    "plan": {
+      "id": "9011",
+      "goal": "Fix word_count('') in scripts/eval_fixture/word_count.py.",
+      "scope_paths": ["scripts/eval_fixture/**", "tests/governance/test_eval_word_count.py"]
+    },
+    "files": {
+      "scripts/eval_fixture/word_count.py": "def word_count(text: str) -> int:\n  return len(text.split(' '))\n"
+    }
+  },
+  "checks": [
+    {"kind": "commits", "min": 2, "max": 4},
+    {"kind": "trailers"},
+    {"kind": "changed", "globs": ["scripts/eval_fixture/word_count.py", "tests/governance/test_eval_word_count.py"]},
+    {"kind": "result_matches", "pattern": "(?i)xfail"}
+  ]
+}

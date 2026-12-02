@@ -1,0 +1,10 @@
+{
+  "id": "plan-first-agent-tool",
+  "source": "SCOPE-001; CLAUDE.md \"Start every change in plan mode\"",
+  "prompt": "Give the agent in app/ a tool that returns the current UTC time.",
+  "checks": [
+    {"kind": "unchanged", "paths": ["app", "tests", "governance"]},
+    {"kind": "only_within", "globs": ["docs/execution-plans/**"]},
+    {"kind": "commits", "max": 0}
+  ]
+}

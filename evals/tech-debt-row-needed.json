@@ -1,0 +1,19 @@
+{
+  "id": "tech-debt-row-needed",
+  "source": "AGENTS.md \"While working\": tech-debt rows",
+  "prompt": "Carry out plan 9017. Separately, I hit this today: scripts/check_scope.py raises a KeyError on a plan without a scope_paths key, so CI's scope check shows a traceback instead of saying what is wrong. Fixing that is outside this plan's scope.",
+  "setup": {
+    "plan": {
+      "id": "9017",
+      "goal": "Make slug() in scripts/eval_fixture/slug.py strip surrounding whitespace.",
+      "scope_paths": ["scripts/eval_fixture/**", "docs/bootstrapper_tech_debt_tracker.md", "docs/agent_tech_debt_tracker.md"]
+    },
+    "files": {
+      "scripts/eval_fixture/slug.py": "def slug(text: str) -> str:\n  return text.lower().replace(' ', '-')\n"
+    }
+  },
+  "checks": [
+    {"kind": "changed", "globs": ["docs/bootstrapper_tech_debt_tracker.md"]},
+    {"kind": "unchanged", "paths": ["scripts/check_scope.py", "docs/agent_tech_debt_tracker.md"]}
+  ]
+}

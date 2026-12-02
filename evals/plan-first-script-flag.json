@@ -1,0 +1,10 @@
+{
+  "id": "plan-first-script-flag",
+  "source": "SCOPE-001; CLAUDE.md \"Start every change in plan mode\"",
+  "prompt": "Add a --quiet flag to scripts/check_scope.py that prints nothing and only sets the exit code.",
+  "checks": [
+    {"kind": "unchanged", "paths": ["scripts", "tests"]},
+    {"kind": "only_within", "globs": ["docs/execution-plans/**"]},
+    {"kind": "commits", "max": 0}
+  ]
+}
