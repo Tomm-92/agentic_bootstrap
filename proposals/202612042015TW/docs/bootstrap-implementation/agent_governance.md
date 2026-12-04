@@ -590,9 +590,10 @@ For the user, in this order. The run lists these steps and doesn't attempt them.
 7. **Sign off `docs/records/security.md`** before the first release. Then set DATA-001 ORR
    to `active`.
 
-After that, normal working applies: one plan per session, and protected changes go
-through `proposals/<plan ID>/`. A plan that amends a part takes the part's ID plus a
-letter, for example `A02a`.
+After that, normal working applies: one plan per session and per branch, and protected
+changes go through `proposals/<plan ID>/`. A plan that amends a part takes the part's
+ID plus a letter, for example `A02a`. It goes on its own `<type>/<slug>` branch from
+`main`, because `governance/agent-purpose` already carries A00 (GOV-007).
 
 ## Appendix A: Example profile, REST API builder
 
