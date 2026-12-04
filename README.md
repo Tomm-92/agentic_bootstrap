@@ -392,7 +392,7 @@ before reporting a task done.
 | --- | --- | --- |
 | Ask for the `verifier` | Runs the same checks as CI, plus a scripted session for `app/` changes, and reports the output. Never edits | `.claude/agents/verifier.md` |
 | `/adk-review` | Checks changes against this project's ADK conventions, citing `app/AGENTS.md`, `AGENTS.md` or the installed ADK source | `.claude/skills/adk-review/SKILL.md` |
-| `/intent` | Drafts a new intent from the template, under the next free ID. Claude also uses it whenever it drafts one | `.claude/skills/intent/SKILL.md` |
+| `/intent` | Drafts a new intent from the template, under a timestamp-and-initials ID. Claude also uses it whenever it drafts one | `.claude/skills/intent/SKILL.md` |
 | `/spec` | Drafts a spec from an accepted intent and runs `/spec-security` on it. Claude also uses it whenever it drafts one | `.claude/skills/spec/SKILL.md` |
 | `/spec-security` | Checks a spec, not code, against the security checklist, citing rule IDs | `.claude/skills/spec-security/SKILL.md` |
 | `/simplify` | Finds duplication and needless complexity, and fixes them | Built into Claude Code |
