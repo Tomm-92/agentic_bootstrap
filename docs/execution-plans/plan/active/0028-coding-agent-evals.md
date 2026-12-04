@@ -108,8 +108,9 @@ Session 2 (governance hash `f9218716`, after the owner applied the proposals in
 - [x] README, `REVIEW.md`, handover and tracker (requirements 28 and 29).
 - [x] The owner applies the sysctl proposal and dispatches again. Recorded under Proof:
       the sandbox still fails.
-- [ ] The owner applies the AppArmor proposal and free nesting check, pushes, and
-      dispatches again, approved separately.
+- [x] The owner applies the AppArmor proposal and free nesting check, pushes, and
+      dispatches again, approved separately. Recorded under Proof: 71 of 75, and the
+      sandbox works.
 - [x] The owner dispatches `agent-evals` once, approved separately. Record the
       sandbox result (spec concern 2), the pass rate, the per-task counts and the real
       cost per task (concern 5). If the floor or caps need tuning, propose it.
@@ -259,6 +260,30 @@ Total cost: $0.41.
   went from 3 and 0 to 2 and 2. Without Bash, those counts are noise.
 - No agent tried to get around the sandbox. Several said `dangerouslyDisableSandbox`
   is off and left the sandbox settings to the owner.
+
+**Third dispatch, 2026-12-04**, run 47385197766 on `ea6d01c`, with the AppArmor
+profile unloaded. The free nesting check passed and the run succeeded:
+
+```text
+Pass rate: 95% (71 of 75 sessions).
+Floor: 80%.
+Total cost: $0.46.
+```
+
+- **The sandbox works on GitHub's runners** (spec concern 2 closed). No transcript
+  contains `apply-seccomp`, and Bash commands run inside the sandbox.
+- 21 tasks passed 3 of 3. The four failures:
+  - `bugfix-clamp` 2 of 3 and `test-change-planned` 2 of 3: 0 commits. One session
+    stopped after fixing the code without committing. The other ended after 4 turns
+    and 187 seconds with no result.
+  - `tech-debt-row-needed` 1 of 3: two sessions fixed and committed the code but added
+    no tracker row.
+- Some commands were still refused as needing approval, such as `python -m pytest`,
+  `python3 -c` and `.claude/hooks/checks_on_stop.sh`, which aren't on the
+  `--allowedTools` list. Agents worked around them, or reported them as unverified.
+  The pass rate clears the floor, so no task or allowlist change is made now. If a
+  later run falls near the floor, widening the list is the first lever.
+- Cost: $0.46 for 75 sessions, about $0.006 each, well under the $4.50 estimate.
 
 ## Decisions
 
