@@ -1,8 +1,8 @@
 # Spec 202612042114TW: multi-agent-example
 
 Intent: [202612042114TW-multi-agent-example](../intent/202612042114TW-multi-agent-example.md)
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Tom Wilkinson, 2026-12-04
 
 <!-- Copy to docs/execution-plans/spec/<ID>-<name>.md. Only the owner sets Status: accepted.
 Acceptance starts plan mode. -->
