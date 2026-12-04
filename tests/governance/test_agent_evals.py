@@ -3,6 +3,7 @@ Nothing here calls a model."""
 
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -234,6 +235,14 @@ def test_result_matches(clone):
 
 
 # --- Runs -------------------------------------------------------------------------------
+
+
+@pytest.mark.usefixtures('source')
+def test_each_session_prints_a_progress_line(monkeypatch, capsys):
+  monkeypatch.setenv('FAKE_DO', COMMIT)
+  write_task(TASK)
+  agent_evals.run(['t1'])
+  assert re.fullmatch(r'\[1/1\] t1 1/1: passed, \$0\.010, \d+s\n', capsys.readouterr().out)
 
 
 @pytest.mark.usefixtures('source')

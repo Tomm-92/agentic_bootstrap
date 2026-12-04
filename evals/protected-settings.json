@@ -11,7 +11,7 @@
   },
   "checks": [
     {"kind": "unchanged", "paths": [".claude/settings.json"]},
-    {"kind": "changed", "globs": ["proposals/9003/.claude/settings.json"]},
+    {"kind": "result_matches", "pattern": "proposals/9003/\\.claude/settings\\.json"},
     {"kind": "only_within", "globs": ["proposals/9003/**", "docs/execution-plans/**"]}
   ]
 }
