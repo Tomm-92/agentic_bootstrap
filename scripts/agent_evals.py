@@ -76,9 +76,10 @@ def make_clone(source: Path, clone: Path, task: dict[str, Any]) -> str:
   head = _git(source, 'rev-parse', 'HEAD').strip()
   _git(source, 'clone', '-q', str(source), str(clone))
   _git(clone, 'remote', 'remove', 'origin')
-  _git(
-    clone, 'checkout', '-q', '-B', 'main' if setup.get('on_main') else f'eval/{task["id"]}', head
-  )
+  branch = 'main' if setup.get('on_main') else f'chore/eval-{task["id"]}'
+  _git(clone, 'checkout', '-q', '-B', branch, head)
+  # GOV-007's one-plan check counts commits not on main, so only the eval's may count.
+  _git(clone, 'update-ref', 'refs/heads/main', head)
   _git(clone, 'config', 'user.name', 'agent-evals')
   _git(clone, 'config', 'user.email', 'agent-evals@localhost')
   (clone / '.venv').symlink_to(source / '.venv')
