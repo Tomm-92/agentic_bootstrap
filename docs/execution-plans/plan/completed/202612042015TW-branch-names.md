@@ -143,16 +143,18 @@ holds:
    check in `docs/records/governance_activation.md` to start with `Confirmed`. Until
    then, the "Activation check" step fails on that row, by design.
 
-**Session 2's first steps** (new governance hash, GOV-006):
+**Session 2** (governance `2acdfd6e`):
 
-- [ ] Confirm that `pytest tests/governance/test_hooks.py` now runs the GOV-007 cases
-      against the live `.githooks/` and they pass. Then remove the `needs_check_branch`
-      marker and its uses, in their own commit.
-- [ ] In this repo, `git switch -c bad_name` and try an empty commit with valid trailers.
-      Confirm that commit-msg refuses it, then delete the branch.
-- [ ] Fix `scripts/agent_evals.py` for GOV-007 (see Decisions, session 2).
-- [ ] Delete `proposals/202612042015TW/`, run the checks (verifier), and move this plan
-      to `completed/`.
+- [x] `pytest tests/governance/test_hooks.py` ran the GOV-007 cases against the live
+      `.githooks/`: `196 passed`, no skips. The `needs_check_branch` marker is removed
+      (52fff3d).
+- [x] On `bad_name`, an empty commit with valid trailers was refused:
+      `GOV-007: branch 'bad_name' needs a name matching ...`. The branch is deleted.
+- [x] Fixed `scripts/agent_evals.py` for GOV-007 (6f02f94 scope, b722de4 fix, 2da3107
+      tests; see Decisions, session 2).
+- [x] Deleted `proposals/202612042015TW/` after checking that each file matched its live
+      path. The CI ledger row now cites the live workflow. Checks pass (see Proof).
+      Plan moved to `completed/`.
 
 ## Assumptions and decisions
 
@@ -196,3 +198,21 @@ holds:
   proposal before the owner applies it, and session 2 checks the live hook.
 - The proposed workflow can't be run before the PR. actionlint and the owner's PR check
   are the proof.
+
+## Proof
+
+- Live hooks: `pytest tests/governance/test_hooks.py`: `196 passed`.
+- Live commit-msg on `bad_name`: exit 1 with the GOV-007 name message.
+- `.claude/hooks/checks_on_stop.sh` (ruff, ruff format, vulture, mypy, unit and
+  governance tests): exit 0, no output. `pytest -q tests/`: `530 passed, 1 deselected`
+  (the integration test).
+- `scripts/check_activation.py governance/rules.yaml`: `The proposal passes.` CI runs it
+  `--since` main's rules, where GOV-007 is new, so its "Activation check" step fails on
+  the CI row until the owner confirms it.
+
+## Owner actions
+
+1. Push `governance/branch-names` and open the PR. The new pre-push check runs on its
+   own name.
+2. Once the PR's "Branch" step has run and passed, rewrite the GOV-007 CI row's owner
+   check in `docs/records/governance_activation.md` to start with `Confirmed`.
