@@ -21,8 +21,9 @@ already applied in every clone, so you only run the fourth:
 | 3 | `docs/bootstrap-implementation/project_governance.md` | Every control that doesn't depend on the agent's purpose | Done |
 | 4 | `docs/bootstrap-implementation/agent_governance.md` | Tools, sandboxed verification, intent approval, independent review and evals for your agent | **You run this** |
 
-Getting going takes five steps: set up your clone, know what your agent is for,
-check the prerequisites, run file 4, then apply what it proposes.
+First set up your clone. Then run the example agent, or design your own in four more
+steps: know what your agent is for, check the prerequisites, run file 4, then apply
+what it proposes.
 
 ### 1. Set up your clone
 
@@ -38,7 +39,26 @@ Always open Claude Code at the repo root. It loads `.claude/settings.json` only 
 the folder it was launched in, so a session opened from a parent folder runs none of
 the hooks or deny rules.
 
-### 2. Know what your agent is for
+### 2. Run the example or design your own agent
+
+**Run the example.** `app/` already holds a working agent. To send it one session
+through the governance layer, run:
+
+```bash
+.venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."
+```
+
+It prints the session ID, then the roll from `roll_agent`, the primes from
+`prime_agent` and the root agent's summary. The session is written to
+`.sessions/sessions.db`. By default it uses a scripted model, `ScriptedLlm` in
+`scripts/local_session.py`. That model spends nothing and ignores your prompt: it
+always rolls a 6-sided die. Add `--real` to call the paid model instead, which follows
+your prompt (COST-001). That needs `ANTHROPIC_API_KEY` set and a manual-mode
+session. `branch_guard.sh` refuses it in auto mode, and manual mode asks you first.
+
+**Design your own agent.** Steps 3 to 6 replace the example with your own agent.
+
+### 3. Know what your agent is for
 
 You need only two answers ready, each in a sentence:
 
@@ -66,7 +86,7 @@ At the end it shows all your answers together, so you can change any of them bef
 starts building. If you can't answer a choice, the run records it as an open question
 and skips the parts that depend on it. It never guesses.
 
-### 3. Check the prerequisites
+### 4. Check the prerequisites
 
 - A container runtime, such as Docker, is reachable from your terminal. The run
   verifies generated output in a disposable sandbox. The Claude Code sandbox blocks
@@ -80,7 +100,7 @@ The run still finishes without Docker, without the key, or in auto mode. Each ch
 can't run is recorded as `deferred`, and the final report lists them all as one batch
 of commands for you to run.
 
-### 4. Run the agent governance implementation
+### 5. Run the agent governance implementation
 
 The run takes two Claude Code sessions, with one step of yours in between.
 
@@ -88,7 +108,7 @@ The run takes two Claude Code sessions, with one step of yours in between.
 
 > *"Run the design session in docs/bootstrap-implementation/agent_governance.md."*
 
-It asks the questions from step 2. Then it writes three documents on the branch
+It asks the questions from step 3. Then it writes three documents on the branch
 `governance/agent-purpose`, and stops after each one for you:
 
 1. **The agent's intent** (`docs/execution-plans/intent/A00-agent-purpose.md`). Set
@@ -121,7 +141,7 @@ asks you something only when a part needs a file, a tier change or a paid call t
 the spec didn't cover. It never commits on `main` and never pushes. It ends with a
 report of what passed, what was deferred and what you need to do.
 
-### 5. Apply the final proposal
+### 6. Apply the final proposal
 
 Do these yourself, on the `governance/agent-purpose` branch. The full list is in
 "After the run" in `docs/bootstrap-implementation/agent_governance.md`.
@@ -331,13 +351,9 @@ plan to `docs/execution-plans/plan/completed/`. The edit gate allows plan files,
 possible. "Owner actions" are for the human: a session lists them and does not attempt
 them.
 
-**Runtime.** `app/governance.py` is the governance layer. To run one session against
-the durable log at `.sessions/sessions.db`. It uses a scripted model and spends
-nothing unless you pass `--real`, which calls the paid model (COST-001):
-
-```bash
-.venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."
-```
+**Runtime.** `app/governance.py` is the governance layer.
+[Run the example](#2-run-the-example-or-design-your-own-agent) to send one session
+through it to the durable log at `.sessions/sessions.db`.
 
 `observability/` holds the local telemetry stack.
 
