@@ -159,13 +159,13 @@ holds:
 
 **Session 2, reopened** (governance `2acdfd6e`, approved by the owner):
 
-- [ ] README: a **Branches.** paragraph in "Development process", a GOV-007 row in the
+- [x] README: a **Branches.** paragraph in "Development process", a GOV-007 row in the
       "Coding agents" table, and `governance-agent-purpose` → `governance/agent-purpose`
       in steps 4 and 5.
-- [ ] Propose `docs/bootstrap-implementation/agent_governance.md` with the same rename
+- [x] Propose `docs/bootstrap-implementation/agent_governance.md` with the same rename
       (three lines). Spec 0021 and completed plans 0023 and 0024 keep the old name, as
       history.
-- [ ] Run the checks, update Proof and Owner actions, and move this plan to
+- [x] Run the checks, update Proof and Owner actions, and move this plan to
       `completed/`.
 
 ## Assumptions and decisions
@@ -227,10 +227,17 @@ holds:
 - `scripts/check_activation.py governance/rules.yaml`: `The proposal passes.` CI runs it
   `--since` main's rules, where GOV-007 is new, so its "Activation check" step fails on
   the CI row until the owner confirms it.
+- Reopened: `diff` of the proposal against the live `agent_governance.md` shows only
+  lines 48, 73 and 120. `checks_on_stop.sh`: exit 0. Over
+  `$(git merge-base main HEAD)..HEAD`, `check_branch.sh --pr governance/branch-names`,
+  `check_scope.py`, `check_chain.py` and `check_trailers.sh` each exit 0.
 
 ## Owner actions
 
-1. Push `governance/branch-names` and open the PR. The new pre-push check runs on its
-   own name.
-2. Once the PR's "Branch" step has run and passed, rewrite the GOV-007 CI row's owner
-   check in `docs/records/governance_activation.md` to start with `Confirmed`.
+Done: the PR is open, and the GOV-007 CI row is confirmed (a05a00c).
+
+1. Review `proposals/202612042015TW/`, then apply it: copy
+   `docs/bootstrap-implementation/agent_governance.md` into place, delete
+   `proposals/202612042015TW/`, and commit with the trailers
+   `Governance: 2acdfd6e4d6e39847598e4f49dc43e4752aa08f3` and `Plan: 202612042015TW`.
+2. Push the branch. The PR's checks run again.
