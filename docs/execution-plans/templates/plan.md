@@ -8,7 +8,9 @@ scope_paths:
 # Plan <ID>: <name>
 
 <!-- Written to docs/execution-plans/plan/active/<ID>-<name>.md when the owner approves it
-in plan mode. Moved to docs/execution-plans/plan/completed/ when done. -->
+in plan mode. Moved to docs/execution-plans/plan/completed/ when done. <ID> is the
+intent's ID, or for a plan with no intent the UTC time plus upper-case initials, such as
+202612041958TW. -->
 
 ## Goal
 

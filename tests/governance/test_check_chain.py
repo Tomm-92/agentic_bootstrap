@@ -113,6 +113,13 @@ def test_only_added_plans_are_checked_at_the_head(repo):
   ] * 2
 
 
+def test_a_plan_whose_id_has_initials_is_checked(repo):
+  commit, _ = repo
+  plan = 'docs/execution-plans/plan/active/202612041958TW-y.md'
+  commit({plan: '# Plan\n'})
+  assert [line.split(':')[0] for line in problems('base..HEAD')] == [plan] * 2
+
+
 def test_moving_a_plan_to_completed_is_not_an_addition(repo):
   _, git = repo
   os.makedirs('docs/execution-plans/plan/completed')

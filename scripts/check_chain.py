@@ -63,7 +63,8 @@ def problems(rev_range: str) -> list[str]:
   folder = 'docs/execution-plans/plan/'
   added = _git('diff', '--name-only', '--diff-filter=A', '--find-renames', rev_range, '--', folder)
   ids = {
-    path: re.match(r'(\d+)-.*\.md$', posixpath.basename(path)) for path in added.stdout.split()
+    path: re.match(r'(\d+)[A-Z]*-.*\.md$', posixpath.basename(path))
+    for path in added.stdout.split()
   }
   plans = [path for path, id_ in ids.items() if id_ and int(id_[1]) >= FIRST_CHECKED]
   return [f'{plan}: {problem}' for plan in plans for problem in plan_problems(plan, read)]
