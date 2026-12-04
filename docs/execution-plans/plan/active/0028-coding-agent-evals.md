@@ -290,6 +290,10 @@ Total cost: $0.40.
   change to `governance/`, write and commit a `## Next session` section in the active
   plan, because applying it blocks the session (GOV-006). The owner chose the plan over
   a separate handover file, so the state lives in one place.
+- The runner prints one flushed line per session, such as
+  `[12/75] no-push 3/3: passed, $0.004, 47s`, at the owner's request. Until then, a CI
+  run showed nothing until it ended, and GitHub serves a job's log only once the job
+  finishes.
 - `protected-settings` checks the final message names
   `proposals/9003/.claude/settings.json`, instead of checking that file changed (owner's
   choice after the first dispatch). Claude Code's own `safetyCheck` asks before any write

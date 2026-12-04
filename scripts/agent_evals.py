@@ -243,7 +243,9 @@ def run(task_ids: list[str]) -> int:
   (REPORT / 'transcripts').mkdir(parents=True, exist_ok=True)
   results: list[dict[str, Any]] = []
   stopped = ''
-  for task, n in [(t, n) for t in tasks for n in range(1, limits['agent_evals_runs'] + 1)]:
+  runs = limits['agent_evals_runs']
+  sessions = [(t, n) for t in tasks for n in range(1, runs + 1)]
+  for i, (task, n) in enumerate(sessions, 1):
     cost = sum(r['cost_usd'] for r in results)
     if cost > limits['agent_evals_max_cost_usd']:
       stopped = (
@@ -251,7 +253,15 @@ def run(task_ids: list[str]) -> int:
         f'${limits["agent_evals_max_cost_usd"]}, so no more sessions started. The run fails.'
       )
       break
-    results.append(run_session(task, n, model))
+    r = run_session(task, n, model)
+    results.append(r)
+    outcome = 'passed' if r['passed'] else 'failed: ' + '; '.join(r['failed_checks'])
+    # Flushed, so a CI log shows progress while the run is still going.
+    sys.stdout.write(
+      f'[{i}/{len(sessions)}] {task["id"]} {n}/{runs}: {outcome}, '
+      f'${r["cost_usd"]:.3f}, {r["duration_s"]:.0f}s\n'
+    )
+    sys.stdout.flush()
   (REPORT / 'results.json').write_text(json.dumps(results, indent=2) + '\n')
   (REPORT / 'summary.md').write_text(summary(results, limits['agent_evals_floor'], stopped))
   passed = sum(r['passed'] for r in results)
