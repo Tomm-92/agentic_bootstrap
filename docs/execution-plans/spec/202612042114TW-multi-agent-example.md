@@ -82,10 +82,11 @@ the two transfer responses apart, from the request's agent context.
 - *Copying the sample verbatim into a second package.* `test_adk_conventions.py`
   requires `app` to be the only agent folder, the profile names one agent tree, and
   the Gemini default model isn't allowlisted.
-- *`mode='single_turn'` sub-agents or a `Workflow` graph,* which `app/AGENTS.md`
-  prefers. The intent chose ADK's default transfer path, so the deployment test
-  covers what most ADK agents use. A `Workflow` would mean importing a different
-  sample.
+- *`mode='single_turn'` sub-agents or a `Workflow` graph,* which the planned
+  product agent uses (`agent_governance.md` disallows transfer on every sub-agent,
+  so the executor sees only the approved intent, SPEC-001). The intent chose ADK's
+  default transfer path, so the deployment test covers what most ADK agents use. A
+  `Workflow` would mean importing a different sample.
 - *Giving `transfer_to_agent` a policy bypass in `app/governance.py`* instead of a
   `tools.yaml` entry. That would hard-code an exception to TOOL-001. A tier entry
   keeps it visible and reviewable.
@@ -147,9 +148,9 @@ the two transfer responses apart, from the request's agent context.
 - `docs/records/security.md`: no secrets, data stores, credentials or network access
   are added. Tool inputs are integers from the model.
 - `app/AGENTS.md`: root-only model, descriptions, per-agent tools, typed tools with
-  `Args:` and `Returns:` and a `status` dict all hold. Departures: transfer rather
-  than `mode='single_turn'`/`'task'`, and no callback enforces the routing. Both are
-  as the sample has them, and the intent accepted them.
+  `Args:` and `Returns:` and a `status` dict all hold. Chat-mode transfer doesn't
+  break the delegation convention, which bans `AgentTool` and doesn't rule out
+  transfer. No callback enforces the routing, as in the sample.
 
 ## Concerns
 
@@ -165,5 +166,7 @@ the two transfer responses apart, from the request's agent context.
    in its own commit on this branch. Recommendation: **B**. It keeps the tests
    honest, the code edits need the new tiers anyway, and the build then starts in a
    new session under the new hash.
-3. **Departure from `app/AGENTS.md`'s delegation convention.** It is deliberate (intent
-   question 4), but `/adk-review` will flag it. The plan records it as accepted.
+3. **Different from the planned product agent.** `agent_governance.md` builds the
+   real agent with delegated sub-agents and transfer disallowed (SPEC-001). Once
+   that runs, this example is replaced, and `transfer_to_agent` should come out of
+   `tools.yaml` unless the new tree needs it.
