@@ -113,7 +113,6 @@ def test_only_added_plans_are_checked_at_the_head(repo):
   ] * 2
 
 
-@pytest.mark.xfail(strict=True, reason='check_chain skips plans whose ID has initials')
 def test_a_plan_whose_id_has_initials_is_checked(repo):
   commit, _ = repo
   plan = 'docs/execution-plans/plan/active/202612041958TW-y.md'
