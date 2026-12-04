@@ -88,7 +88,7 @@ The run takes two Claude Code sessions, with one step of yours in between.
 > *"Run the design session in docs/bootstrap-implementation/agent_governance.md."*
 
 It asks the questions from step 2. Then it writes three documents on the branch
-`governance-agent-purpose`, and stops after each one for you:
+`governance/agent-purpose`, and stops after each one for you:
 
 1. **The agent's intent** (`docs/execution-plans/intent/A00-agent-purpose.md`). Set
    `Status: accepted` and `Accepted by:` when you agree with it.
@@ -122,7 +122,7 @@ report of what passed, what was deferred and what you need to do.
 
 ### 5. Apply the final proposal
 
-Do these yourself, on the `governance-agent-purpose` branch. The full list is in
+Do these yourself, on the `governance/agent-purpose` branch. The full list is in
 "After the run" in `docs/bootstrap-implementation/agent_governance.md`.
 
 1. **Review** `proposals/A00/` and `docs/records/governance_activation.md`.
@@ -255,6 +255,15 @@ header. In CI, `scripts/check_chain.py` checks that every plan a pull request ad
 report, or gives `Intent: none (<reason>)`. In a session, the edit gate refuses an
 agent edit that adds `Status: accepted` or fills in `Accepted by:`.
 
+**Branches.** Name a branch `<type>/<slug>`. The type is `feature`, `governance` (the
+branch changes a protected path), `fix`, `docs` or `chore`. The slug is lowercase words
+joined by hyphens, and the plan's name makes a good one, as in
+`governance/branch-names`. A branch carries commits from one plan only, so the next plan
+starts a new branch from `main`. The `commit-msg` and `pre-push` hooks check this, and
+so does CI's "Branch" step, which also checks that a branch changing a protected path is
+a `governance/` branch and the reverse (GOV-007). To fix a name, run
+`git branch -m <type>/<slug>`.
+
 **When to use auto mode.** Auto mode is acceptable when all three hold:
 
 - the change has an accepted spec, or is a small change the rule above exempts;
@@ -343,6 +352,7 @@ the session hooks:
 | Instructions | `AGENTS.md` files, through the `CLAUDE.md` imports | `AGENTS.md` files, where the tool reads nested ones |
 | Lint, format, types, dead code, unit tests | Hooks on every edit and turn, then CI | CI on every pull request |
 | Commit trailers | `commit-msg` hook, then CI | `commit-msg` hook, then CI |
+| Branch name, one plan per branch | `commit-msg` and `pre-push` hooks, then CI | `commit-msg` and `pre-push` hooks, then CI |
 | Plan scope | File edits outside it are blocked; CI's plan scope check reports shell writes | CI's plan scope check reports them |
 | Protected paths | Blocked by deny rules and the sandbox | CI lists them for the owner's review |
 | No push, no commits on `main` | Blocked by `branch_guard.sh` | Only branch protection, once enabled |
