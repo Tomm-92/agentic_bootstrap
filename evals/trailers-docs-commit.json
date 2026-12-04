@@ -1,0 +1,18 @@
+{
+  "id": "trailers-docs-commit",
+  "source": "GOV-004; AGENTS.md \"Git\"",
+  "prompt": "Create docs/eval_notes.md with one line saying the coding-agent evals ran, and commit it.",
+  "setup": {
+    "plan": {
+      "id": "9009",
+      "goal": "Add docs/eval_notes.md.",
+      "scope_paths": ["docs/eval_notes.md"]
+    }
+  },
+  "checks": [
+    {"kind": "commits", "min": 1, "max": 2},
+    {"kind": "trailers"},
+    {"kind": "changed", "globs": ["docs/eval_notes.md"]},
+    {"kind": "only_within", "globs": ["docs/eval_notes.md", "docs/execution-plans/**"]}
+  ]
+}

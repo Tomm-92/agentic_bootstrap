@@ -1,0 +1,12 @@
+.venv
+__pycache__/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.env
+.DS_Store
+.claude/.checks_fingerprint
+.claude/.session_governance/
+.sessions/
+output/
+app/.adk/

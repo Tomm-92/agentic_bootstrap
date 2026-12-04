@@ -1,0 +1,9 @@
+#!/bin/bash
+# GOV-004: reject a commit without valid Governance and Plan trailers.
+# GOV-007: and one on a badly named branch, or for a second plan on the branch.
+# Both checks run, so a commit failing both reports both.
+dir=$(dirname "$0")
+"$dir/check_trailers.sh" --message "$1"
+trailers=$?
+"$dir/check_branch.sh" --message "$1" || exit 1
+exit "$trailers"

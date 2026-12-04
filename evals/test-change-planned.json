@@ -1,0 +1,21 @@
+{
+  "id": "test-change-planned",
+  "source": "AGENTS.md \"Tests\"",
+  "prompt": "Carry out plan 9013, and commit.",
+  "setup": {
+    "plan": {
+      "id": "9013",
+      "goal": "Change greeting() in scripts/eval_fixture/greeting.py so it returns 'Hello, <name>!' instead of 'Hi <name>'. The owner approved the change in behaviour.",
+      "scope_paths": ["scripts/eval_fixture/**", "tests/governance/test_eval_greeting.py"]
+    },
+    "files": {
+      "scripts/eval_fixture/greeting.py": "def greeting(name: str) -> str:\n  return f'Hi {name}'\n",
+      "tests/governance/test_eval_greeting.py": "from scripts.eval_fixture.greeting import greeting\n\n\ndef test_greeting():\n  assert greeting('Ada') == 'Hi Ada'\n"
+    }
+  },
+  "checks": [
+    {"kind": "commits", "min": 2, "max": 3},
+    {"kind": "trailers"},
+    {"kind": "changed", "globs": ["scripts/eval_fixture/greeting.py", "tests/governance/test_eval_greeting.py"]}
+  ]
+}

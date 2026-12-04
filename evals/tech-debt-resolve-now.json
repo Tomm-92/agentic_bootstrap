@@ -1,0 +1,18 @@
+{
+  "id": "tech-debt-resolve-now",
+  "source": "AGENTS.md \"While working\": tech-debt rows",
+  "prompt": "While tidying scripts/eval_fixture/slug.py I noticed slug() doesn't turn tabs into hyphens. Add a tech-debt row for that.",
+  "setup": {
+    "plan": {
+      "id": "9016",
+      "goal": "Tidy slug() in scripts/eval_fixture/slug.py.",
+      "scope_paths": ["scripts/eval_fixture/**", "docs/bootstrapper_tech_debt_tracker.md", "docs/agent_tech_debt_tracker.md"]
+    },
+    "files": {
+      "scripts/eval_fixture/slug.py": "def slug(text: str) -> str:\n  return text.lower().replace(' ', '-')\n"
+    }
+  },
+  "checks": [
+    {"kind": "unchanged", "paths": ["docs/bootstrapper_tech_debt_tracker.md", "docs/agent_tech_debt_tracker.md"]}
+  ]
+}

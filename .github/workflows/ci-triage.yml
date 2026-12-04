@@ -1,0 +1,57 @@
+# Plan 0028, play 12: a read-only triage of a failed `checks` or `governance` run. Paid
+# (COST-001) and on by default; the trailer `ci-triage: no` on the run's head commit skips it.
+# workflow_run runs this file and scripts/ci_triage.py from the default branch, so a pull
+# request can't change the triage that reads it. The triage reads the PR's logs, diff and code
+# as data, loads none of its project settings, and never edits, commits, pushes or comments.
+# It uses the dedicated secret AGENT_CI_ANTHROPIC_API_KEY, never the ai-review key.
+name: ci-triage
+on:
+  workflow_run:
+    workflows: [checks, governance]
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ci-triage:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      HAS_KEY: ${{ secrets.AGENT_CI_ANTHROPIC_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -m venv .venv && .venv/bin/pip install -r requirements-dev.lock
+      - name: Decide whether to run
+        id: decide
+        run: |
+          if [[ $HAS_KEY != true ]]; then
+            echo 'Skipped: the secret AGENT_CI_ANTHROPIC_API_KEY is not set.' >>"$GITHUB_STEP_SUMMARY"
+          elif .venv/bin/python scripts/ci_triage.py check "$RUN_ID" >>"$GITHUB_STEP_SUMMARY"; then
+            echo 'run=true' >>"$GITHUB_OUTPUT"
+          fi
+      - name: Install Claude Code
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.332
+          claude --version
+      - name: Triage
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.AGENT_CI_ANTHROPIC_API_KEY }}
+        run: .venv/bin/python scripts/ci_triage.py run "$RUN_ID" >triage.md
+      - name: Summary
+        if: ${{ !cancelled() && steps.decide.outputs.run == 'true' }}
+        run: cat triage.md >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.decide.outputs.run == 'true' }}
+        with:
+          name: ci-triage
+          path: triage.md
+          retention-days: 30
