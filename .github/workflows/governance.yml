@@ -29,6 +29,13 @@ jobs:
         # A push to main also carries GitHub's merge commit, which has no trailers.
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: .githooks/check_trailers.sh "$BASE_SHA..$HEAD_SHA" 2>&1 | tee governance-report/trailers.txt; exit "${PIPESTATUS[0]}"
+      - name: Branch
+        # GOV-007. The branch name is the PR author's text, so it reaches the shell only
+        # through env, never inlined into run.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: .githooks/check_branch.sh --pr "$HEAD_REF" "$BASE_SHA..$HEAD_SHA" 2>&1 | tee governance-report/branch.txt; exit "${PIPESTATUS[0]}"
       - name: Plan scope
         # SCOPE-002 for every coding agent, not only those the session hooks govern.
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}

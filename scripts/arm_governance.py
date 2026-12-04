@@ -30,7 +30,7 @@ RULES = REPO / 'governance/rules.yaml'
 LEDGER = REPO / 'docs/records/governance_activation.md'
 PROPOSAL = 'proposals/0001'
 BASE = 'governance_implementation'
-BRANCH = 'governance_bootstrap'
+BRANCH = 'governance/bootstrap'
 PYTEST = '.venv/bin/pytest'
 CI_POLL_SECONDS = 15
 CI_TIMEOUT_SECONDS = 1800
@@ -255,7 +255,7 @@ def activate_by_pr(branch: str, control: Control, message: str) -> None:
 
 
 def sandbox() -> None:
-  activate_by_pr('activate-sandbox', SANDBOX_CONTROL, 'Activate the sandbox control')
+  activate_by_pr('governance/activate-sandbox', SANDBOX_CONTROL, 'Activate the sandbox control')
 
 
 def paid() -> None:
@@ -263,7 +263,9 @@ def paid() -> None:
     raise ArmError('ANTHROPIC_API_KEY is not set in this terminal.')
   run(sys.executable, '-m', 'scripts.local_session', '--real', 'What is the status of demo?')
   run(PYTEST, '-m', 'integration')
-  activate_by_pr('activate-cost-runtime', COST_CONTROL, 'Activate the COST-001 runtime control')
+  activate_by_pr(
+    'governance/activate-cost-runtime', COST_CONTROL, 'Activate the COST-001 runtime control'
+  )
 
 
 if __name__ == '__main__':

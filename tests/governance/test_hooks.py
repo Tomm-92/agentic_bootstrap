@@ -1,7 +1,9 @@
-"""GOV-001, GOV-002, GOV-004, GOV-006, SCOPE-001, SCOPE-002: the hooks, against temporary repos."""
+"""GOV-001, GOV-002, GOV-004, GOV-006, GOV-007, SCOPE-001, SCOPE-002: the hooks, against
+temporary repos."""
 
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -10,7 +12,8 @@ import pytest
 PROJECT = Path(__file__).parent.parent.parent
 HOOKS = Path(os.environ.get('HOOKS_DIR', '.claude/hooks'))
 HOOKS = HOOKS if HOOKS.is_absolute() else PROJECT / HOOKS
-GITHOOKS = PROJECT / '.githooks'
+GITHOOKS = Path(os.environ.get('GITHOOKS_DIR', '.githooks'))
+GITHOOKS = GITHOOKS if GITHOOKS.is_absolute() else PROJECT / GITHOOKS
 PLAN = (
   "---\nid: '0001'\nrules: [SCOPE-002]\nscope_paths:\n  - app/**\n  - scripts/**\n---\n\n# Plan\n"
 )
@@ -488,8 +491,9 @@ def test_check_trailers_compares_each_commit_with_its_parent(repo):
   assert repo.run(GITHOOKS / 'check_trailers.sh', f'{start}..HEAD').returncode != 0
 
 
-def _push(repo, local, remote):
-  return repo.run(GITHOOKS / 'pre-push', 'origin', 'url', stdin=f'refs/a {local} refs/b {remote}\n')
+def _push(repo, local, remote, remote_ref='refs/b'):
+  stdin = f'refs/a {local} {remote_ref} {remote}\n'
+  return repo.run(GITHOOKS / 'pre-push', 'origin', 'url', stdin=stdin)
 
 
 def test_pre_push_checks_an_existing_remote_branch(repo):
@@ -512,3 +516,158 @@ def test_pre_push_checks_a_new_remote_branch(repo):
 
 def test_pre_push_skips_a_branch_deletion(repo):
   assert _push(repo, ZERO, repo.git('rev-parse', 'HEAD')).returncode == 0
+
+
+# --- GOV-007: check_branch, through commit-msg, pre-push and its CI mode ---------------
+
+# Every path AGENTS.md lists as protected, which check_branch.sh's list must cover.
+_section = (PROJECT / 'AGENTS.md').read_text().split('## Protected paths')[1].split('\n## ')[0]
+PROTECTED = [
+  path
+  for line in _section.splitlines()
+  if line.startswith('- ')
+  for path in re.findall(r'`([^`]+)`', line)
+]
+
+
+def on_branch(repo, name, plan='0001'):
+  """A branch `name` off main holding one commit for `plan`."""
+  add_plan(repo, f'{plan}-a.md')
+  repo.git('switch', '-q', '-c', name)
+  repo.commit(trailers(repo, plan))
+
+
+@pytest.mark.parametrize(
+  ('name', 'ok'),
+  [
+    ('feature/x', True),
+    ('governance/branch-names', True),
+    ('chore/bump-2', True),
+    ('docs/a1', True),
+    ('fix/x', True),
+    ('feature/X', False),
+    ('feat/x', False),
+    ('feature/a--b', False),
+    ('feature/a-', False),
+    ('feature/a/b', False),
+    ('thomasmarkwilkinson/tmw-17', False),
+    ('bad_name', False),
+  ],
+)
+def test_commit_msg_checks_the_branch_name(repo, name, ok):
+  on_branch(repo, name)
+  result = repo.commit_msg(trailers(repo))
+  assert (result.returncode == 0) == ok, result.stderr
+  if not ok:
+    assert 'GOV-007' in result.stderr and name in result.stderr
+
+
+def test_commit_msg_skips_a_detached_head(repo):
+  add_plan(repo)
+  repo.git('switch', '-q', '--detach')
+  assert repo.commit_msg(trailers(repo)).returncode == 0
+
+
+def test_commit_msg_reports_trailers_and_branch_together(repo):
+  repo.git('switch', '-q', '-c', 'bad_name')
+  repo.commit()
+  result = repo.commit_msg('m\n')
+  assert result.returncode != 0
+  assert 'Plan' in result.stderr and 'GOV-007' in result.stderr
+
+
+def test_commit_msg_allows_any_plan_on_a_new_branch(repo):
+  add_plan(repo, '0002-b.md')
+  repo.git('switch', '-q', '-c', 'feature/x')
+  assert repo.commit_msg(trailers(repo, '0002')).returncode == 0
+
+
+def test_commit_msg_refuses_a_second_plan_on_a_branch(repo):
+  on_branch(repo, 'feature/x')
+  assert repo.commit_msg(trailers(repo)).returncode == 0
+  add_plan(repo, '0002-b.md')
+  result = repo.commit_msg(trailers(repo, '0002'))
+  assert result.returncode != 0
+  assert "'0001'" in result.stderr and 'git fetch' in result.stderr
+
+
+def test_commit_msg_ignores_plans_merged_from_main(repo):
+  on_branch(repo, 'feature/x')
+  repo.git('switch', '-q', 'main')
+  add_plan(repo, '0002-b.md')
+  repo.commit(trailers(repo, '0002'))
+  repo.git('switch', '-q', 'feature/x')
+  repo.git('merge', '-q', '--no-ff', 'main', '-m', trailers(repo))
+  result = repo.commit_msg(trailers(repo))
+  assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+  ('remote_ref', 'ok'),
+  [
+    ('refs/heads/feature/x', True),
+    ('refs/heads/main', True),
+    ('refs/tags/v1', True),
+    ('refs/heads/bad_name', False),
+  ],
+)
+def test_pre_push_checks_the_remote_branch_name(repo, remote_ref, ok):
+  add_plan(repo)
+  repo.commit(trailers(repo))
+  result = _push(repo, repo.git('rev-parse', 'HEAD'), ZERO, remote_ref)
+  assert (result.returncode == 0) == ok, result.stderr
+
+
+def test_pre_push_skips_a_badly_named_branch_deletion(repo):
+  assert _push(repo, ZERO, repo.git('rev-parse', 'HEAD'), 'refs/heads/bad_name').returncode == 0
+
+
+def _pr(repo, name, base):
+  return repo.run(GITHOOKS / 'check_branch.sh', '--pr', name, f'{base}..HEAD')
+
+
+def test_pr_accepts_one_plan_on_a_well_named_branch(repo):
+  base = repo.git('rev-parse', 'HEAD')
+  on_branch(repo, 'feature/x')
+  repo.write('app/x.py')
+  repo.commit(trailers(repo))
+  result = _pr(repo, 'feature/x', base)
+  assert result.returncode == 0, result.stderr
+
+
+def test_pr_refuses_a_bad_name(repo):
+  base = repo.git('rev-parse', 'HEAD')
+  on_branch(repo, 'bad_name')
+  assert 'bad_name' in _pr(repo, 'bad_name', base).stderr
+
+
+def test_pr_refuses_two_plans(repo):
+  base = repo.git('rev-parse', 'HEAD')
+  on_branch(repo, 'feature/x')
+  add_plan(repo, '0002-b.md')
+  repo.commit(trailers(repo, '0002'))
+  result = _pr(repo, 'feature/x', base)
+  assert result.returncode != 0
+  assert 'more than one plan' in result.stderr
+
+
+def test_pr_refuses_a_governance_branch_with_no_protected_change(repo):
+  base = repo.git('rev-parse', 'HEAD')
+  on_branch(repo, 'governance/x')
+  result = _pr(repo, 'governance/x', base)
+  assert result.returncode != 0
+  assert 'changes none' in result.stderr
+
+
+@pytest.mark.parametrize('path', PROTECTED)
+def test_pr_needs_a_governance_branch_for_each_protected_path(repo, path):
+  base = repo.git('rev-parse', 'HEAD')
+  on_branch(repo, 'feature/x')
+  repo.write(f'{path}x' if path.endswith('/') else path)
+  # -f: a user's global git ignore may list .claude/settings.local.json.
+  repo.git('add', '-f', '-A')
+  repo.commit(trailers(repo))
+  assert _pr(repo, 'feature/x', base).returncode != 0
+  repo.git('branch', '-q', '-m', 'governance/x')
+  result = _pr(repo, 'governance/x', base)
+  assert result.returncode == 0, result.stderr

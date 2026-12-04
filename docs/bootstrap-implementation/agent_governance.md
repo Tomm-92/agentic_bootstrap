@@ -45,7 +45,7 @@ and asks the user only when a part stops.
 1. **Design session.** At the repo root, say: *"Run the design session in
    docs/bootstrap-implementation/agent_governance.md."* If some purpose inputs are
    written down, add *"The purpose inputs are in <path>."*
-2. **Apply the first proposal.** On `governance-agent-purpose`, run the commands below.
+2. **Apply the first proposal.** On `governance/agent-purpose`, run the commands below.
    The governance hash changes between sessions, so no session's pin breaks (GOV-006).
 
    ```bash
@@ -70,7 +70,7 @@ throughout", "Runtime hook points", "Project profile", "Rule catalogue", "Thresh
 allowlists" and "Verified facts". In the catalogue, `(A0N)` names the part that builds a
 planned control. The "Code style" section of `AGENTS.md` applies in full.
 
-- **One plan, one branch.** Work only under plan A00, on `governance-agent-purpose`.
+- **One plan, one branch.** Work only under plan A00, on `governance/agent-purpose`.
   Never push, and never commit on `main`.
 - **Protected paths.** Never write to one, directly or through a script. Write the change
   under `proposals/A00/` at the same relative path.
@@ -117,7 +117,7 @@ planned control. The "Code style" section of `AGENTS.md` applies in full.
 
 ## Design session
 
-The design session builds no code. It creates the branch `governance-agent-purpose`.
+The design session builds no code. It creates the branch `governance/agent-purpose`.
 
 ### 1. Purpose interview
 
@@ -590,9 +590,10 @@ For the user, in this order. The run lists these steps and doesn't attempt them.
 7. **Sign off `docs/records/security.md`** before the first release. Then set DATA-001 ORR
    to `active`.
 
-After that, normal working applies: one plan per session, and protected changes go
-through `proposals/<plan ID>/`. A plan that amends a part takes the part's ID plus a
-letter, for example `A02a`.
+After that, normal working applies: one plan per session and per branch, and protected
+changes go through `proposals/<plan ID>/`. A plan that amends a part takes the part's
+ID plus a letter, for example `A02a`. It goes on its own `<type>/<slug>` branch from
+`main`, because `governance/agent-purpose` already carries A00 (GOV-007).
 
 ## Appendix A: Example profile, REST API builder
 

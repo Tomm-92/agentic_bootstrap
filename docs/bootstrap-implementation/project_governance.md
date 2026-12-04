@@ -202,7 +202,7 @@ Nothing here depends on the agent's purpose.
 | --- | --- | --- | --- |
 | Project name | `profile.project` | `agentic_tools_v2` | |
 | Base branch | Stage 1 | `governance_implementation` | The branch holding the reworked instruction files. It isn't `main` here, so "After the run" step 2 merges through it. |
-| Branch | Stage 1 | `governance_bootstrap` | |
+| Branch | Stage 1 | `governance/bootstrap` | |
 | Agent package path | `profile.product_agent.path` | `app` | |
 | Framework and pinned version | `profile.product_agent.framework` | `google-adk==2.14.0` | |
 | Output folder | `profile.product_agent.output_root` | `output` | |
@@ -247,7 +247,7 @@ governance file is written.
 1. **Inputs.** Read the run inputs. Record anything missing in the plan as
    `blocked`, with the stages that depend on it.
 2. **Branch.** From the base branch in the run inputs, `git switch governance_implementation`,
-   then `git switch -c governance_bootstrap`. If the tree isn't
+   then `git switch -c governance/bootstrap`. If the tree isn't
    clean, the changes come with you: leave them unchanged, include them in the
    Stage 1 checkpoint commit, and list them in the plan for the owner's review.
 3. **`docs/execution-plans/plan/active/`, `plan/completed/` and `docs/bootstrapper_tech_debt_tracker.md`.** Put a
@@ -306,7 +306,7 @@ governance file is written.
 
 ### Acceptance criteria
 
-- [ ] The session is on `governance_bootstrap`, and `main` and the base branch are
+- [ ] The session is on `governance/bootstrap`, and `main` and the base branch are
       unchanged.
 - [ ] The plan and ledger exist, and every run input is recorded.
 
@@ -1860,7 +1860,7 @@ RULES = REPO / 'governance/rules.yaml'
 LEDGER = REPO / 'docs/records/governance_activation.md'
 PROPOSAL = 'proposals/0001'
 BASE = 'governance_implementation'
-BRANCH = 'governance_bootstrap'
+BRANCH = 'governance/bootstrap'
 PYTEST = '.venv/bin/pytest'
 CI_POLL_SECONDS = 15
 CI_TIMEOUT_SECONDS = 1800
@@ -2085,7 +2085,7 @@ def activate_by_pr(branch: str, control: Control, message: str) -> None:
 
 
 def sandbox() -> None:
-  activate_by_pr('activate-sandbox', SANDBOX_CONTROL, 'Activate the sandbox control')
+  activate_by_pr('governance/activate-sandbox', SANDBOX_CONTROL, 'Activate the sandbox control')
 
 
 def paid() -> None:
@@ -2093,7 +2093,9 @@ def paid() -> None:
     raise ArmError('ANTHROPIC_API_KEY is not set in this terminal.')
   run(sys.executable, '-m', 'scripts.local_session', '--real', 'What is the status of demo?')
   run(PYTEST, '-m', 'integration')
-  activate_by_pr('activate-cost-runtime', COST_CONTROL, 'Activate the COST-001 runtime control')
+  activate_by_pr(
+    'governance/activate-cost-runtime', COST_CONTROL, 'Activate the COST-001 runtime control'
+  )
 
 
 if __name__ == '__main__':

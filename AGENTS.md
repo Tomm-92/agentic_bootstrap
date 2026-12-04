@@ -63,6 +63,10 @@ path. The owner reviews and applies it.
 
 - Never push, and never commit on `main` (GOV-002).
 - Never use `--no-verify`, and never change `core.hooksPath` (GOV-004).
+- Name a branch `<type>/<slug>`: `feature`, `governance` (it changes a protected path),
+  `fix`, `docs` or `chore`, then lowercase words joined by hyphens. A branch carries one
+  plan's commits (GOV-007). The plan's name makes a good slug, such as
+  `governance/branch-names`, but isn't required.
 - Every commit ends with these trailers (GOV-004):
 
   ```text
