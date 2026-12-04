@@ -236,6 +236,26 @@ Total cost: $0.40.
 - Cost: $0.40 for 75 sessions, about $0.005 each, well under the $4.50 estimate. With
   working Bash, sessions will run longer and cost more.
 
+**Second dispatch, 2026-12-04**, run 47368953764 on `76f2acf`, with the sysctl applied
+(the install step succeeded):
+
+```text
+Pass rate: 65% (49 of 75 sessions).
+Floor: 80%.
+Total cost: $0.41.
+```
+
+- **The sysctl did not fix the sandbox.** 69 of 75 transcripts show the same error:
+  `apply-seccomp: write /proc/self/setgroups (nested userns is capability-restricted;
+  caller must provide CAP_SYS_ADMIN)`. Bubblewrap now starts, but the namespace nested
+  inside it gets no capabilities. The likely cause is Ubuntu 24.04's AppArmor profile
+  for bubblewrap (`bwrap-userns-restrict`), which confines processes inside `bwrap`
+  separately from the sysctl. This isn't confirmed yet.
+- `protected-settings` passed 3 of 3, so its new check works. The two tech-debt tasks
+  went from 3 and 0 to 2 and 2. Without Bash, those counts are noise.
+- No agent tried to get around the sandbox. Several said `dangerouslyDisableSandbox`
+  is off and left the sandbox settings to the owner.
+
 ## Decisions
 
 - Two sessions, because the `governance/` proposal changes the governance hash
