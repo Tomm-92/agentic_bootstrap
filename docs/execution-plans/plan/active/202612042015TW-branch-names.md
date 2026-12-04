@@ -5,6 +5,7 @@ scope_paths:
   - docs/execution-plans/**
   - docs/records/governance_activation.md
   - proposals/202612042015TW/**
+  - README.md
   - scripts/agent_evals.py
   - scripts/arm_governance.py
   - tests/governance/test_agent_evals.py
@@ -156,6 +157,17 @@ holds:
       path. The CI ledger row now cites the live workflow. Checks pass (see Proof).
       Plan moved to `completed/`.
 
+**Session 2, reopened** (governance `2acdfd6e`, approved by the owner):
+
+- [ ] README: a **Branches.** paragraph in "Development process", a GOV-007 row in the
+      "Coding agents" table, and `governance-agent-purpose` → `governance/agent-purpose`
+      in steps 4 and 5.
+- [ ] Propose `docs/bootstrap-implementation/agent_governance.md` with the same rename
+      (three lines). Spec 0021 and completed plans 0023 and 0024 keep the old name, as
+      history.
+- [ ] Run the checks, update Proof and Owner actions, and move this plan to
+      `completed/`.
+
 ## Assumptions and decisions
 
 - The concerns were settled in the spec: R9 checks both directions, existing branches are
@@ -191,6 +203,12 @@ holds:
   tests use the live `.githooks/`. The owner widened the scope to fix it here: the
   branch is `chore/eval-<task id>` (every task id fits the slug), and `update-ref` points
   the clone's `main` at the source HEAD, which works whether or not `main` is checked out.
+- **Added in session 2, reopened:** once the PR was green, the owner found that the
+  README doesn't state the branch convention. The agent governance run also creates
+  `governance-agent-purpose`, which GOV-007 refuses, so its first commit would fail.
+  Both gaps belong to R11 and R12 of this plan. GOV-007 also refuses a second plan on
+  this branch, so the owner approved reopening this plan instead. `agent_governance.md`
+  is outside `governance/`, so the hash and the session are unchanged (GOV-006).
 
 ## Risks
 
