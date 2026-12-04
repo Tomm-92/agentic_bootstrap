@@ -84,30 +84,64 @@ Changed directly by the agent:
 
 Session 1 (governance `f9218716`):
 
-- [ ] Branch `governance/branch-names` from `main` (`e927f61`). Commit the intent and
+- [x] Branch `governance/branch-names` from `main` (`e927f61`). Commit the intent and
       spec, then this plan, each with `Plan: 202612042015TW`.
-- [ ] Write the proposals. Check each against the live file with `diff`.
-- [ ] Add the tests and the `GITHOOKS_DIR` override. Run
-      `GITHOOKS_DIR=proposals/202612042015TW/.githooks pytest tests/governance/test_hooks.py`.
-      Run `actionlint` on the proposed workflow if it's installed; if not, record that.
-- [ ] Run `scripts/check_activation.py proposals/202612042015TW/governance/rules.yaml`
-      with the ledger rows in place.
-- [ ] Rename the branches in `arm_governance.py`.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier).
-- [ ] Write `## Next session` and commit. Hand over the owner actions, then stop.
+- [x] Write the proposals. Check each against the live file with `diff`: each differs
+      only as intended. `shellcheck` is clean on the proposed `.githooks/`, and
+      `actionlint` is clean on the proposed workflow.
+- [x] Tests. The GOV-007 tests are in `tests/governance/test_hooks.py`, each marked
+      `needs_check_branch` (see Decisions). Running them with
+      `GITHOOKS_DIR=proposals/202612042015TW/.githooks`, they all run; against the live
+      hooks they skip. The counts are under the verifier step.
+- [x] `scripts/check_activation.py proposals/202612042015TW/governance/rules.yaml`: the
+      commit and push controls pass. The CI control fails only on its open owner check,
+      as intended, until the owner confirms the step ran.
+- [x] Rename the branches in `arm_governance.py`. `ruff format` wrapped one line, and
+      the embedded copy in the `project_governance.md` proposal matches.
+- [x] ruff, mypy, vulture, and the unit and governance tests pass (verifier). The Stop
+      hook's checks exited 0 with no output. `pytest -q tests/`: `486 passed, 41 skipped,
+      1 deselected`. The 41 skips are the GOV-007 cases, and the deselected test is the
+      integration test. With `GITHOOKS_DIR=proposals/202612042015TW/.githooks`,
+      `pytest tests/governance/`: `465 passed`.
+- [x] Write `## Next session` and commit. Hand over the owner actions, then stop.
 
-Owner, between sessions:
+## Next session
 
-- Copy `proposals/202612042015TW/*` over the live paths, commit with the new governance
-  hash, and push `governance/branch-names`. The branch name passes the new pre-push check.
-- Open the PR and confirm the "Branch" step ran and passed.
+**Where it stands.** Session 1 is done. Everything is committed on
+`governance/branch-names`, and nothing has been pushed. `proposals/202612042015TW/`
+holds:
 
-Session 2 (new governance hash):
+| Path | Status |
+|---|---|
+| `.githooks/check_branch.sh` | new |
+| `.githooks/commit-msg` | changed |
+| `.githooks/pre-push` | changed |
+| `.githooks/check_trailers.sh` | unchanged; copied so the folder runs as a whole under test |
+| `.github/workflows/governance.yml` | new "Branch" step |
+| `governance/rules.yaml` | GOV-007 |
+| `AGENTS.md` | two Git lines |
+| `docs/bootstrap-implementation/project_governance.md` | branch renames in its embedded `arm_governance.py` |
 
-- [ ] Run the governance tests against the live `.githooks/`. Confirm that a commit on a
-      branch named `bad_name` is refused in this repo.
-- [ ] Delete `proposals/202612042015TW/`, record the owner's CI confirmation in the
-      ledger, and move this plan to `completed/`.
+**The owner applies:**
+
+1. Copy every proposal file except `tests/` over its live path. Run
+   `chmod +x .githooks/check_branch.sh` if the copy dropped the mode. Commit with the
+   trailers `Governance: <new hash>` and `Plan: 202612042015TW`.
+2. Push `governance/branch-names` and open the PR. The new pre-push check runs on its
+   own branch name.
+3. Once the PR's "Branch" step has run and passed, rewrite the GOV-007 CI row's owner
+   check in `docs/records/governance_activation.md` to start with `Confirmed`. Until
+   then, the "Activation check" step fails on that row, by design.
+
+**Session 2's first steps** (new governance hash, GOV-006):
+
+- [ ] Confirm that `pytest tests/governance/test_hooks.py` now runs the GOV-007 cases
+      against the live `.githooks/` and they pass. Then remove the `needs_check_branch`
+      marker and its uses, in their own commit.
+- [ ] In this repo, `git switch -c bad_name` and try an empty commit with valid trailers.
+      Confirm that commit-msg refuses it, then delete the branch.
+- [ ] Delete `proposals/202612042015TW/`, run the checks (verifier), and move this plan
+      to `completed/`.
 
 ## Assumptions and decisions
 
@@ -118,6 +152,23 @@ Session 2 (new governance hash):
   protected-path changes, so R9 passes at the PR.
 - `.claude/hooks/branch_guard.sh` is unchanged; the spec rejected it as the place for this
   check.
+- **Added in session 1:** `docs/bootstrap-implementation/project_governance.md` embeds
+  `arm_governance.py` and names `governance_bootstrap` in its Stage 1 steps. It's
+  protected, so its renames are a proposal too, keeping the doc and script in step.
+- **Added in session 1:** the new tests fail against the live hooks, so as plain tests
+  they would leave the branch's checks red until the owner applies the hooks. Two
+  alternatives failed. A test file under `proposals/` is linted by the Stop hook as
+  non-test code. A separate test file importing `test_hooks.py` can't be resolved by
+  mypy, and `mypy.ini` is protected. So the tests are in `test_hooks.py`, each marked
+  `needs_check_branch`: a skip that applies only while the hooks directory under test
+  has no `check_branch.sh`. Session 2 removes it.
+- **Added in session 1:** spec R13's list check reads AGENTS.md's "Protected paths"
+  section, not `test_settings.PROTECTED`. That was another sibling-module import mypy
+  rejects, and AGENTS.md is the source the script's list copies.
+- **Added in session 1:** the test that commits every protected path force-adds, because
+  a user's global git ignore can list `.claude/settings.local.json`. This one did.
+- **Added in session 1:** the ledger's CI row has an open owner check until the step has
+  run on the PR. The commit and push rows are proven by tests and need none.
 
 ## Risks
 
