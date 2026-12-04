@@ -48,13 +48,26 @@ jobs:
         run: |
           npm install -g @anthropic-ai/claude-code@2.1.332
           sudo apt-get update && sudo apt-get install -y bubblewrap socat
-          # Ubuntu 24.04's AppArmor stops bubblewrap creating the user namespaces the sandbox
-          # needs, so every Bash call failed (spec 0028, concern 2). This VM is single-use,
-          # and its steps already have passwordless sudo.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Ubuntu 24.04's AppArmor stops the sandbox's nested user namespace getting the
+          # capabilities it needs, so every Bash call failed (spec 0028, concern 2). Lift
+          # both restrictions and Ubuntu's profile for bwrap. This VM is single-use, and its
+          # steps already have passwordless sudo.
+          sudo sysctl -e -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo sysctl -e -w kernel.apparmor_restrict_unprivileged_unconfined=0
+          if [[ -f /etc/apparmor.d/bwrap-userns-restrict ]]; then
+            sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
+          fi
           claude --version
           bwrap --version
           socat -V | head -2
+      - name: Check the sandbox can nest (free)
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        # The sandbox maps a user namespace inside bubblewrap's. If that fails, every
+        # session would fail closed, so stop here before any paid step runs.
+        run: |
+          sudo aa-status 2>/dev/null | grep -i -E 'bwrap|unpriv' || true
+          bwrap --unshare-user --dev-bind / / -- unshare --user --map-root-user true
+          echo 'A nested user namespace works inside bubblewrap.'
       - uses: actions/setup-python@v7
         if: ${{ steps.decide.outputs.run == 'true' }}
         with:
