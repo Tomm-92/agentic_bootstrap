@@ -102,15 +102,15 @@ Session 1:
 
 Session 2, after the owner applies the proposal:
 
-- [ ] Confirm `governance/tools.yaml` matches the proposal and `proposals/202612042114TW/` is gone.
-- [ ] Rewrite `app/agent.py`.
-- [ ] Rewrite `tests/unittests/test_agent.py` and add the convention test, in their own
+- [x] Confirm `governance/tools.yaml` matches the proposal and `proposals/202612042114TW/` is gone.
+- [x] Rewrite `app/agent.py`.
+- [x] Rewrite `tests/unittests/test_agent.py` and add the convention test, in their own
   commit with the reason (AGENTS.md: a test change gets its own commit).
-- [ ] Update `scripts/local_session.py`, and run it without `--real` (free).
-- [ ] Update `README.md`.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass (the `verifier` subagent).
-- [ ] `/adk-review` on the diff.
-- [ ] Fill in Proof, and move this plan to `completed/`.
+- [x] Update `scripts/local_session.py`, and run it without `--real` (free).
+- [x] Update `README.md`.
+- [x] ruff, mypy, vulture, and the unit and governance tests pass (the `verifier` subagent).
+- [x] `/adk-review` on the diff.
+- [x] Fill in Proof, and move this plan to `completed/`.
 
 ## Risks
 
@@ -130,8 +130,54 @@ Session 2, after the owner applies the proposal:
 
 ## Proof
 
-Filled in by session 2: verifier output, the scripted `local_session` transcript, and the
-`/adk-review` result.
+**`governance/tools.yaml`.** It matches the session 1 proposal byte for byte (`cmp`), and
+`proposals/` holds only `.gitkeep`.
+
+**Checks.** The `verifier` subagent's first run failed mypy:
+
+```text
+scripts/local_session.py:53: error: Value of type "dict[str, Any] | None" is not indexable  [index]
+scripts/local_session.py:56: error: Value of type "dict[str, Any] | None" is not indexable  [index]
+tests/unittests/test_agent.py:14: error: Module "app.agent" does not explicitly export attribute "secrets"  [attr-defined]
+Found 3 errors in 2 files (checked 31 source files)
+```
+
+After the fixes (commits `804041d`, `6ebedb9`), the CI checks command exits clean, and the
+unit and governance tests pass:
+
+```text
+$ echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh; echo "exit $?"
+exit 0
+$ .venv/bin/python -m pytest tests/unittests tests/governance -q
+539 passed in 39.56s
+```
+
+**Scripted session** (free). The lines are `roll_agent`'s reply, `prime_agent`'s reply, and
+the root's final reply:
+
+```text
+$ .venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."
+session 960bb425-eb01-4b02-8ec9-df24ab224ba2
+{"status": "success", "roll": 1}
+{"status": "success", "primes": []}
+Checked the roll: {"status": "success", "primes": []}
+```
+
+**Boundary probe** (fake model, after an earlier turn "My secret is banana."). The
+sub-agents' requests held only their input and their own tool turns. The root's requests
+offered only `prime_agent` and `roll_agent`, with no `transfer_to_agent`:
+
+```text
+REQ ['roll_die'] [('user', '{"sides": 6}')]
+REQ ['roll_die'] [('user', '{"sides": 6}'), ('model', roll_die call), ('user', roll_die response)]
+REQ ['check_prime'] [('user', '{"nums": [2]}')]
+```
+
+**`/adk-review`.** Aligned with `app/AGENTS.md`, with no findings. The descriptions say how
+the sub-agents differ, each `input_schema` carries the whole input, each agent has one tool
+or only its delegation tools, the tools return `status` dicts, "no transfer" is enforced by
+the disallow flags and `tools.yaml` rather than only by instruction, and the layout is
+unchanged.
 
 ## Decisions
 
@@ -146,6 +192,13 @@ Filled in by session 2: verifier output, the scripted `local_session` transcript
 - Randomness is patched in the test, not hooked in the product code.
 - A sub-agent request is identified by its tool set, in both the scripted session and
   the test. That needs no ADK internals beyond `LlmRequest.tools_dict`.
+- Session 2: the root never sees `roll_die`'s response, only `roll_agent`'s text result. So
+  in the scripted session each sub-agent replies with its tool's result as JSON, and the
+  root reads the roll from that, not from `roll_die` as the plan said. Each sub-agent
+  calls its tool with its JSON input as the arguments, because each `input_schema`
+  matches its tool's parameters.
+- Session 2: `check_prime` keeps the sample's trial division, but uses `dict.fromkeys`, so
+  the primes come back in input order. The sample's `set` didn't keep order.
 
 ## Owner actions
 
