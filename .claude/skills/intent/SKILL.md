@@ -9,9 +9,15 @@ Draft an intent for the owner to accept. Never set `Status: accepted` or fill in
 
 ## 1. ID and name
 
-Take the next free ID: one more than the highest ID in any file under
-`docs/execution-plans/`. IDs aren't reserved, but 0013 is taken. Use `$ARGUMENTS` as the
-name, in kebab case. If there's no name, ask for one.
+The ID is the UTC time now plus the author's initials in upper case, with no
+separator, such as `202612041958TW`, so people on different branches don't take the
+same one:
+
+```bash
+echo "$(date -u +%Y%m%d%H%M)$(git config user.name | awk '{for(i=1;i<=NF;i++) printf toupper(substr($i,1,1))}')"
+```
+
+Use `$ARGUMENTS` as the name, in kebab case. If there's no name, ask for one.
 
 ## 2. Write it
 

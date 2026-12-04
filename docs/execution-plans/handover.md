@@ -26,9 +26,9 @@ activation check that runs on every PR changing `rules.yaml`.
 
 ## How to pick up a stage
 
-- **One stage, one plan, one session (GOV-006).** Take the next free plan ID. IDs
-  aren't reserved per stage. 0013 is spoken for by the bootstrapper tech-debt tracker. Check
-  `docs/execution-plans/` for the highest ID in use.
+- **One stage, one plan, one session (GOV-006).** The plan ID is the UTC time the
+  work starts plus the author's upper-case initials, such as `202612041958TW`. The
+  `/intent` skill gives the command. IDs aren't reserved per stage.
 - **Follow plan 0017's process.** Read the README's "Development process" section
   first. Where it and this file disagree, the README wins.
   - Write an intent in `docs/execution-plans/intent/` from the template, using the stage's
