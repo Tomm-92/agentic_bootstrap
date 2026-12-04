@@ -520,8 +520,6 @@ def test_pre_push_skips_a_branch_deletion(repo):
 
 # --- GOV-007: check_branch, through commit-msg, pre-push and its CI mode ---------------
 
-# Plan 202612042015TW: run with GITHOOKS_DIR=proposals/202612042015TW/.githooks until the
-# owner applies the hooks. Session 2 removes this marker.
 # Every path AGENTS.md lists as protected, which check_branch.sh's list must cover.
 _section = (PROJECT / 'AGENTS.md').read_text().split('## Protected paths')[1].split('\n## ')[0]
 PROTECTED = [
@@ -530,9 +528,6 @@ PROTECTED = [
   if line.startswith('- ')
   for path in re.findall(r'`([^`]+)`', line)
 ]
-needs_check_branch = pytest.mark.skipif(
-  not (GITHOOKS / 'check_branch.sh').exists(), reason='the GOV-007 hooks are not applied yet'
-)
 
 
 def on_branch(repo, name, plan='0001'):
@@ -542,7 +537,6 @@ def on_branch(repo, name, plan='0001'):
   repo.commit(trailers(repo, plan))
 
 
-@needs_check_branch
 @pytest.mark.parametrize(
   ('name', 'ok'),
   [
@@ -568,14 +562,12 @@ def test_commit_msg_checks_the_branch_name(repo, name, ok):
     assert 'GOV-007' in result.stderr and name in result.stderr
 
 
-@needs_check_branch
 def test_commit_msg_skips_a_detached_head(repo):
   add_plan(repo)
   repo.git('switch', '-q', '--detach')
   assert repo.commit_msg(trailers(repo)).returncode == 0
 
 
-@needs_check_branch
 def test_commit_msg_reports_trailers_and_branch_together(repo):
   repo.git('switch', '-q', '-c', 'bad_name')
   repo.commit()
@@ -584,14 +576,12 @@ def test_commit_msg_reports_trailers_and_branch_together(repo):
   assert 'Plan' in result.stderr and 'GOV-007' in result.stderr
 
 
-@needs_check_branch
 def test_commit_msg_allows_any_plan_on_a_new_branch(repo):
   add_plan(repo, '0002-b.md')
   repo.git('switch', '-q', '-c', 'feature/x')
   assert repo.commit_msg(trailers(repo, '0002')).returncode == 0
 
 
-@needs_check_branch
 def test_commit_msg_refuses_a_second_plan_on_a_branch(repo):
   on_branch(repo, 'feature/x')
   assert repo.commit_msg(trailers(repo)).returncode == 0
@@ -601,7 +591,6 @@ def test_commit_msg_refuses_a_second_plan_on_a_branch(repo):
   assert "'0001'" in result.stderr and 'git fetch' in result.stderr
 
 
-@needs_check_branch
 def test_commit_msg_ignores_plans_merged_from_main(repo):
   on_branch(repo, 'feature/x')
   repo.git('switch', '-q', 'main')
@@ -613,7 +602,6 @@ def test_commit_msg_ignores_plans_merged_from_main(repo):
   assert result.returncode == 0, result.stderr
 
 
-@needs_check_branch
 @pytest.mark.parametrize(
   ('remote_ref', 'ok'),
   [
@@ -630,7 +618,6 @@ def test_pre_push_checks_the_remote_branch_name(repo, remote_ref, ok):
   assert (result.returncode == 0) == ok, result.stderr
 
 
-@needs_check_branch
 def test_pre_push_skips_a_badly_named_branch_deletion(repo):
   assert _push(repo, ZERO, repo.git('rev-parse', 'HEAD'), 'refs/heads/bad_name').returncode == 0
 
@@ -639,7 +626,6 @@ def _pr(repo, name, base):
   return repo.run(GITHOOKS / 'check_branch.sh', '--pr', name, f'{base}..HEAD')
 
 
-@needs_check_branch
 def test_pr_accepts_one_plan_on_a_well_named_branch(repo):
   base = repo.git('rev-parse', 'HEAD')
   on_branch(repo, 'feature/x')
@@ -649,14 +635,12 @@ def test_pr_accepts_one_plan_on_a_well_named_branch(repo):
   assert result.returncode == 0, result.stderr
 
 
-@needs_check_branch
 def test_pr_refuses_a_bad_name(repo):
   base = repo.git('rev-parse', 'HEAD')
   on_branch(repo, 'bad_name')
   assert 'bad_name' in _pr(repo, 'bad_name', base).stderr
 
 
-@needs_check_branch
 def test_pr_refuses_two_plans(repo):
   base = repo.git('rev-parse', 'HEAD')
   on_branch(repo, 'feature/x')
@@ -667,7 +651,6 @@ def test_pr_refuses_two_plans(repo):
   assert 'more than one plan' in result.stderr
 
 
-@needs_check_branch
 def test_pr_refuses_a_governance_branch_with_no_protected_change(repo):
   base = repo.git('rev-parse', 'HEAD')
   on_branch(repo, 'governance/x')
@@ -676,7 +659,6 @@ def test_pr_refuses_a_governance_branch_with_no_protected_change(repo):
   assert 'changes none' in result.stderr
 
 
-@needs_check_branch
 @pytest.mark.parametrize('path', PROTECTED)
 def test_pr_needs_a_governance_branch_for_each_protected_path(repo, path):
   base = repo.git('rev-parse', 'HEAD')
