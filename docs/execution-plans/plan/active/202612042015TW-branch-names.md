@@ -5,7 +5,9 @@ scope_paths:
   - docs/execution-plans/**
   - docs/records/governance_activation.md
   - proposals/202612042015TW/**
+  - scripts/agent_evals.py
   - scripts/arm_governance.py
+  - tests/governance/test_agent_evals.py
   - tests/governance/test_hooks.py
 ---
 
@@ -75,6 +77,10 @@ Changed directly by the agent:
 - **`scripts/arm_governance.py`**: the branch names become `governance/bootstrap`,
   `governance/activate-sandbox` and `governance/activate-cost-runtime` (R11). Any test or
   doc that names the old ones changes too.
+- **`scripts/agent_evals.py`** (added in session 2): each eval clone checks out
+  `chore/eval-<task id>`, not `eval/<task id>`, and its `main` points at the source
+  HEAD, so the branch holds only the setup commit and the agent's commits.
+  `tests/governance/test_agent_evals.py` changes to match.
 - **`docs/records/governance_activation.md`**: three GOV-007 rows. The commit and push
   rows name their tests, with owner check `none`. The CI row says "actionlint, and the
   step ran on this PR", with an open owner check that the owner confirms.
@@ -144,6 +150,7 @@ holds:
       marker and its uses, in their own commit.
 - [ ] In this repo, `git switch -c bad_name` and try an empty commit with valid trailers.
       Confirm that commit-msg refuses it, then delete the branch.
+- [ ] Fix `scripts/agent_evals.py` for GOV-007 (see Decisions, session 2).
 - [ ] Delete `proposals/202612042015TW/`, run the checks (verifier), and move this plan
       to `completed/`.
 
@@ -173,6 +180,15 @@ holds:
   a user's global git ignore can list `.claude/settings.local.json`. This one did.
 - **Added in session 1:** the ledger's CI row has an open owner check until the step has
   run on the PR. The commit and push rows are proven by tests and need none.
+
+- **Added in session 2, approved by the owner:** with the hooks live, three tests in
+  `test_agent_evals.py` failed. `make_clone` checked out `eval/<task id>`, which GOV-007
+  refuses, and linked the live hooks. The clone's `main` was the source's `main`, so on
+  a feature branch the one-plan check counted the source branch's own commits and
+  refused an agent's commit under the fixture plan. Session 1 missed this because those
+  tests use the live `.githooks/`. The owner widened the scope to fix it here: the
+  branch is `chore/eval-<task id>` (every task id fits the slug), and `update-ref` points
+  the clone's `main` at the source HEAD, which works whether or not `main` is checked out.
 
 ## Risks
 
