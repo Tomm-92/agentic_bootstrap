@@ -1,0 +1,79 @@
+# Plan 0028: the coding-agent evals. Advisory and paid (COST-001), so they run only when the
+# owner asks: by manual dispatch, or on a pull request whose head commit has the trailer
+# `agent-evals: yes`. Paid steps also need the dedicated secret AGENT_CI_ANTHROPIC_API_KEY,
+# whose workspace has a $20 monthly spend limit; the ai-review key is never read here.
+# The tasks, runner and limits come from base/ (the PR's base, or the dispatched ref), and
+# the repo under test from head/. A PR can change what is tested, not what judges it.
+name: agent-evals
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  agent-evals:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      HAS_KEY: ${{ secrets.AGENT_CI_ANTHROPIC_API_KEY != '' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: head
+          fetch-depth: 0
+      - name: Decide whether to run
+        id: decide
+        working-directory: head
+        run: |
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ||
+            $(git log -1 --format='%(trailers:key=agent-evals,valueonly)' "$HEAD_SHA") == yes ]]; then
+            if [[ $HAS_KEY == true ]]; then
+              echo 'run=true' >>"$GITHUB_OUTPUT"
+            else
+              echo 'Skipped: the secret AGENT_CI_ANTHROPIC_API_KEY is not set.' >>"$GITHUB_STEP_SUMMARY"
+            fi
+          elif [[ -n $(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- AGENTS.md CLAUDE.md app/AGENTS.md .claude governance) ]]; then
+            echo 'This pull request changes the agent setup, and did not ask for the agent evals with the trailer `agent-evals: yes`.' >>"$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v7
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        with:
+          ref: ${{ env.BASE_SHA }}
+          path: base
+      - name: Install Claude Code and its Linux sandbox
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        run: |
+          npm install -g @anthropic-ai/claude-code@2.1.332
+          sudo apt-get update && sudo apt-get install -y bubblewrap socat
+          # Ubuntu 24.04's AppArmor stops bubblewrap creating the user namespaces the sandbox
+          # needs, so every Bash call failed (spec 0028, concern 2). This VM is single-use,
+          # and its steps already have passwordless sudo.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          claude --version
+          bwrap --version
+          socat -V | head -2
+      - uses: actions/setup-python@v7
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        with:
+          python-version: '3.14'
+      - if: ${{ steps.decide.outputs.run == 'true' }}
+        working-directory: head
+        run: python -m venv .venv && .venv/bin/pip install -r requirements-dev.lock
+      - name: Run the evals
+        if: ${{ steps.decide.outputs.run == 'true' }}
+        working-directory: head
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.AGENT_CI_ANTHROPIC_API_KEY }}
+        run: .venv/bin/python ../base/scripts/agent_evals.py run
+      - name: Summary
+        if: ${{ !cancelled() && steps.decide.outputs.run == 'true' }}
+        run: cat head/agent-evals-report/summary.md >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.decide.outputs.run == 'true' }}
+        with:
+          name: agent-evals-report
+          path: head/agent-evals-report
+          retention-days: 30
