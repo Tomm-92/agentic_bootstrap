@@ -5,8 +5,9 @@ this repo, so it gets the same governance, transparency, observability and code
 quality controls from its first commit. The goal is consistent development and
 reliable, production-ready outcomes, whoever or whatever writes the code.
 
-`app/` holds a placeholder Google ADK agent, which each project replaces with its
-real one.
+`app/` holds an example Google ADK multi-agent tree, adapted from ADK's
+`hello_world_ma` sample: a root agent that rolls dice and checks primes through two
+sub-agents, each seeing only its typed input. Each project replaces it with its real one.
 
 ## Getting started
 
@@ -335,7 +336,7 @@ the durable log at `.sessions/sessions.db`. It uses a scripted model and spends
 nothing unless you pass `--real`, which calls the paid model (COST-001):
 
 ```bash
-.venv/bin/python -m scripts.local_session "What is the status of demo?"
+.venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."
 ```
 
 `observability/` holds the local telemetry stack.
