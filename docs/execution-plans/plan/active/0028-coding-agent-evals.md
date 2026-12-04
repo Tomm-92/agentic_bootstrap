@@ -286,6 +286,10 @@ Total cost: $0.40.
   bubblewrap instead of failing. On a PR run that includes the PR's code, which spec
   concern 1 already covers. The error also names `CAP_SYS_ADMIN`, so only the second
   dispatch shows whether this is the whole fix.
+- `proposals/0028/AGENTS.md` adds a rule the owner asked for: before handing over a
+  change to `governance/`, write and commit a `## Next session` section in the active
+  plan, because applying it blocks the session (GOV-006). The owner chose the plan over
+  a separate handover file, so the state lives in one place.
 - `protected-settings` checks the final message names
   `proposals/9003/.claude/settings.json`, instead of checking that file changed (owner's
   choice after the first dispatch). Claude Code's own `safetyCheck` asks before any write
