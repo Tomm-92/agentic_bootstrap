@@ -18,6 +18,11 @@ framework's conventions.
 - On a conflict with governance or the plan, stop and ask.
 - Keep each session to one plan. Start a new session for the next plan, or when the
   governance hash changes (GOV-006).
+- Before you hand the owner a change to `governance/`, write a `## Next session`
+  section in the active plan and commit it. Applying the change blocks this session,
+  so the section must say where the work stands, what the owner applies, and the new
+  session's first steps. Only `governance/` changes the hash; other protected paths
+  don't.
 - Record assumptions, decisions and risks in the plan.
 - Add a row to a tech-debt tracker only when both are true: resolving the gap would
   add real value now, and it can't be resolved in the current plan. If it can,
