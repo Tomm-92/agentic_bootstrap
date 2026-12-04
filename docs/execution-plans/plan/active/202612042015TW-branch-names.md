@@ -124,9 +124,13 @@ holds:
 
 **The owner applies:**
 
-1. Copy every proposal file except `tests/` over its live path. Run
-   `chmod +x .githooks/check_branch.sh` if the copy dropped the mode. Commit with the
-   trailers `Governance: <new hash>` and `Plan: 202612042015TW`.
+1. Copy every file in `proposals/202612042015TW/` over its live path, for example
+   `cp -Rp proposals/202612042015TW/. .`. Check that `.githooks/check_branch.sh` is
+   still executable. Commit with the trailers
+   `Governance: f9218716c813345fbd75a099f0f2c2d05ce99b0e` and `Plan: 202612042015TW`.
+   The trailer records the parent's hash, so this commit carries the current one, not
+   the hash it creates. The new commit-msg runs on this same commit: the branch name
+   and its single plan already pass.
 2. Push `governance/branch-names` and open the PR. The new pre-push check runs on its
    own branch name.
 3. Once the PR's "Branch" step has run and passed, rewrite the GOV-007 CI row's owner
