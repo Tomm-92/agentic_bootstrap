@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import sys
 from collections.abc import AsyncGenerator
 from typing import override
@@ -27,7 +28,7 @@ USAGE = types.GenerateContentResponseUsageMetadata(
 
 
 class ScriptedLlm(BaseLlm):
-  """Calls the agent's tool once and then replies, spending nothing."""
+  """Rolls a 6-sided die and checks it for primes through the sub-agents, spending nothing."""
 
   model: str = 'scripted-fake'
 
@@ -35,12 +36,25 @@ class ScriptedLlm(BaseLlm):
   async def generate_content_async(
     self, llm_request: LlmRequest, stream: bool = False
   ) -> AsyncGenerator[LlmResponse]:
-    last = llm_request.contents[-1].parts or []
-    if any(part.function_response for part in last):
-      part = types.Part(text='Demo is a placeholder project.')
+    # The tools offered say which agent is asking; the last function response, the next step.
+    parts = [p for c in llm_request.contents for p in c.parts or []]
+    last = next((p.function_response for p in reversed(parts) if p.function_response), None)
+    result = (last.response if last else None) or {}
+    tool = next((t for t in ('roll_die', 'check_prime') if t in llm_request.tools_dict), None)
+    step: str | types.FunctionCall
+    if tool and last is None:
+      # A sub-agent's only input is its JSON request, which matches its tool's arguments.
+      step = types.FunctionCall(name=tool, args=json.loads(parts[0].text or '{}'))
+    elif tool:
+      step = json.dumps(result)
+    elif last is None:
+      step = types.FunctionCall(name='roll_agent', args={'sides': 6})
+    elif last.name == 'roll_agent':
+      roll = json.loads(result['result'])['roll']
+      step = types.FunctionCall(name='prime_agent', args={'nums': [roll]})
     else:
-      call = types.FunctionCall(name='get_project_status', args={'project': 'demo'})
-      part = types.Part(function_call=call)
+      step = f'Checked the roll: {result["result"]}'
+    part = types.Part(text=step) if isinstance(step, str) else types.Part(function_call=step)
     yield LlmResponse(content=types.Content(role='model', parts=[part]), usage_metadata=USAGE)
 
 
