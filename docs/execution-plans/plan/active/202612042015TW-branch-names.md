@@ -167,6 +167,10 @@ holds:
       history.
 - [x] Run the checks, update Proof and Owner actions, and move this plan to
       `completed/`.
+- [ ] Reopened again, approved by the owner: in the same proposal, make the closing
+      paragraph of "After the run" say a later plan, such as an amendment `A02a`, goes on
+      its own `<type>/<slug>` branch from `main`. `governance/agent-purpose` already
+      carries A00, so GOV-007 would refuse it there.
 
 ## Assumptions and decisions
 
