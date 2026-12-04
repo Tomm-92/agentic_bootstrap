@@ -69,6 +69,17 @@ rules:
       - {type: D, at: session, by: UserPromptSubmit hook restates the hash and plan and blocks on a hash change (S04), status: active}
       - {type: ND, at: session, by: AGENTS.md instruction to start a new session per plan (S03), status: active}
 
+  - id: GOV-007
+    applies_to: [build]
+    rule: A branch needs a <type>/<slug> name and commits from one plan only
+    because: a branch that mixes plans merges as one PR covering work no single plan reviewed, and a name that hides a governance change hides it from the review GOV-002 calls for.
+    tier: deny
+    kind: safety
+    controls:
+      - {type: D, at: commit, by: .githooks/commit-msg branch name and one-plan check, status: active}
+      - {type: D, at: push, by: .githooks/pre-push branch name check, status: active}
+      - {type: D, at: ci, by: governance workflow branch check, status: active}
+
   # --- Scope -------------------------------------------------------------
   - id: SCOPE-001
     applies_to: [build]
