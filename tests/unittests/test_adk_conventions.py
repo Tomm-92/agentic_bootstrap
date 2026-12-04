@@ -37,6 +37,16 @@ def test_every_agent_has_a_description():
   assert all(a.description for a in _all_agents())
 
 
+def test_sub_agents_hold_the_trust_boundary():
+  # SPEC-001: a sub-agent is called with only its validated input, and never takes over.
+  for sub_agent in list(_all_agents())[1:]:
+    assert sub_agent.mode == 'single_turn', sub_agent.name
+    assert sub_agent.input_schema is not None, sub_agent.name
+    assert sub_agent.include_contents == 'none', sub_agent.name
+    assert sub_agent.disallow_transfer_to_parent, sub_agent.name
+    assert sub_agent.disallow_transfer_to_peers, sub_agent.name
+
+
 def test_tool_schemas_are_complete():
   tools = {t for a in _all_agents() for t in a.tools if inspect.isfunction(t)}
   for tool in tools:
