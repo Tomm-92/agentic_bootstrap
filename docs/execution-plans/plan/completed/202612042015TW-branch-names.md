@@ -167,7 +167,7 @@ holds:
       history.
 - [x] Run the checks, update Proof and Owner actions, and move this plan to
       `completed/`.
-- [ ] Reopened again, approved by the owner: in the same proposal, make the closing
+- [x] Reopened again, approved by the owner: in the same proposal, make the closing
       paragraph of "After the run" say a later plan, such as an amendment `A02a`, goes on
       its own `<type>/<slug>` branch from `main`. `governance/agent-purpose` already
       carries A00, so GOV-007 would refuse it there.
@@ -232,7 +232,8 @@ holds:
   `--since` main's rules, where GOV-007 is new, so its "Activation check" step fails on
   the CI row until the owner confirms it.
 - Reopened: `diff` of the proposal against the live `agent_governance.md` shows only
-  lines 48, 73 and 120. `checks_on_stop.sh`: exit 0. Over
+  lines 48, 73, 120 and the "After the run" closing paragraph (593 to 596).
+  `checks_on_stop.sh`: exit 0. Over
   `$(git merge-base main HEAD)..HEAD`, `check_branch.sh --pr governance/branch-names`,
   `check_scope.py`, `check_chain.py` and `check_trailers.sh` each exit 0.
 
