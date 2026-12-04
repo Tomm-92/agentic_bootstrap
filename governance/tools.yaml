@@ -1,4 +1,10 @@
 # TOOL-001. Every product-agent tool, with its tier. `paths` and `targets` name the
 # arguments that hold a path or an external target. Phase A01 adds the real tools.
+# ADK exposes each single_turn sub-agent to its parent as a tool named after it, so
+# roll_agent and prime_agent are tiered here too. transfer_to_agent is left unlisted,
+# so the policy denies it (spec 202612042114TW).
 tools:
-  get_project_status: {tier: free, rules: [TOOL-001], paths: [], targets: []}
+  roll_agent: {tier: free, rules: [TOOL-001], paths: [], targets: []}
+  prime_agent: {tier: free, rules: [TOOL-001], paths: [], targets: []}
+  roll_die: {tier: free, rules: [TOOL-001], paths: [], targets: []}
+  check_prime: {tier: free, rules: [TOOL-001], paths: [], targets: []}
