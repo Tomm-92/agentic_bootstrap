@@ -179,6 +179,35 @@ or only its delegation tools, the tools return `status` dicts, "no transfer" is 
 the disallow flags and `tools.yaml` rather than only by instruction, and the layout is
 unchanged.
 
+**Real session** (owner action 2: the owner ran it in their own terminal, manual mode,
+2026-12-04, session `8c820f30-4079-4553-80b8-dee6d4e29b09`). The replies printed:
+
+```text
+I rolled a 6-sided die and got a **6**.
+The number 6 is not prime. The check returned an empty list of primes for the input [6].
+I rolled a 6-sided die and got a **6**. The number 6 is not prime, since it is divisible by 2 and 3.
+```
+
+The tool calls, read from `.sessions/sessions.db`:
+
+```text
+root_agent  CALL roll_agent   {'sides': 6}
+roll_agent  CALL roll_die     {'sides': 6}
+roll_agent  RESP roll_die     {'status': 'success', 'roll': 6}
+root_agent  RESP roll_agent   {'result': 'I rolled a 6-sided die and got a **6**.'}
+root_agent  CALL prime_agent  {'nums': [6]}
+prime_agent CALL check_prime  {'nums': [6]}
+prime_agent RESP check_prime  {'status': 'success', 'primes': []}
+root_agent  RESP prime_agent  {'result': 'The number 6 is not prime. The check returned an empty list of primes for the input [6].'}
+```
+
+Haiku called both sub-agents in order and passed the roll into `prime_agent`, so the "real
+model may not chain" risk didn't happen and the root instruction needs no change. No tool
+call was denied (TOOL-001). The run printed connection-refused errors for `localhost:4318`,
+because the `observability/` collector wasn't running, so this run's telemetry wasn't
+exported. An earlier attempt failed before any model call because `ANTHROPIC_API_KEY` wasn't
+set. It spent nothing.
+
 ## Decisions
 
 - **Owner, 2026-12-04:** hold the SPEC-001 trust boundary, with delegated `single_turn`
@@ -205,7 +234,7 @@ unchanged.
 1. After session 1: apply `proposals/202612042114TW/`, as `## Next session` says.
 2. After session 2: in manual mode, run one real session (paid, COST-001):
    `.venv/bin/python -m scripts.local_session --real "Roll a 6-sided die and check if it's prime."`.
-   Check that both sub-agents were called.
+   Check that both sub-agents were called. Done 2026-12-04: see Proof.
 3. Push the branch and open the pull request.
 
 ## Next session
