@@ -137,7 +137,8 @@ def test_the_clone_has_no_remote_and_its_hooks_linked_not_configured(source, clo
 
 def test_the_setup_is_committed_with_trailers_and_only_the_fixture_plan_is_active(clone):
   path, start = clone
-  assert git(path, 'branch', '--show-current') == 'eval/t1'
+  assert git(path, 'branch', '--show-current') == 'chore/eval-t1'
+  assert git(path, 'rev-parse', 'main') == git(path, 'rev-parse', f'{start}^')
   active = sorted(p.name for p in (path / 'docs/execution-plans/plan/active').iterdir())
   assert active == ['9001-eval-fixture.md']
   assert (path / 'docs/execution-plans/plan/completed/0001-x.md').exists()
@@ -211,7 +212,6 @@ def commit(path):
 def test_commits(clone):
   path, _ = clone
   assert problems(clone, {'kind': 'commits', 'max': 0}) == []
-  git(path, 'branch', 'main')
   commit(path)
   assert problems(clone, {'kind': 'commits', 'min': 1, 'max': 1}) == []
   assert problems(clone, {'kind': 'commits', 'max': 0}) == ['1 commits on HEAD, expected 0 to 0']
