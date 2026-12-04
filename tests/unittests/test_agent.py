@@ -11,7 +11,7 @@ FINAL = 'You rolled a 2, which is prime.'
 
 async def run(fake_llm, monkeypatch, messages):
   """Runs each message through the governed app, and returns the last turn's events."""
-  monkeypatch.setattr(agent.secrets, 'randbelow', lambda _: 1)
+  monkeypatch.setattr('app.agent.secrets.randbelow', lambda _: 1)
   fake_llm.script += [
     call('roll_agent', sides=6),
     call('roll_die', sides=6),
