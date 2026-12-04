@@ -120,7 +120,7 @@ Session 2 (governance hash `f9218716`, after the owner applied the proposals in
       checks, `check_chain.py`, `check_scope.py` and `check_trailers.sh` over
       `main..HEAD` on `3c17202`. All exited 0.
 - [x] Move this plan to `completed/`, staging its last edits first.
-- [ ] Comment on TMW-17, and move it to Done, once the owner confirms.
+- [x] Comment on TMW-17, and move it to Done, once the owner confirms.
 
 ## Risks
 
