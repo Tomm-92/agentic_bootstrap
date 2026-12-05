@@ -13,7 +13,8 @@ The intent's open questions are settled as it recommends:
 - no live refusal attempts;
 - `project_governance.md` controls only;
 - no CI job;
-- a terminal report only.
+- a terminal report only. The owner changed this on 2026-12-05, after accepting the
+  spec: each run also writes a report file (requirement 12).
 
 ### The script
 
@@ -202,8 +203,17 @@ The intent's open questions are settled as it recommends:
     - the `not enforced yet` rules;
     - the `can't check` results, each with why it can't be checked and what would
       settle it;
-    - the owner-run checks, including the refusal attempts in "After the run" step 3.
-13. The skill never edits files and starts no subagents. A suggested fix to a
+    - the owner-run checks, including the refusal attempts in "After the run" step 3;
+    - the owner actions the findings lead to;
+    - the script's output, unchanged.
+
+    The skill writes this report to `docs/execution-plans/governance-check.md`,
+    overwriting it on every run. Git keeps earlier runs. The report header gives the
+    date, branch, commit, governance hash, command and exit code. The edit gate
+    always allows writes under `docs/execution-plans/`, so the report is written
+    with or without an active plan. The skill shows a short summary in the
+    terminal. (Owner decision, 2026-12-05.)
+13. The skill edits no file except that report, and starts no subagents. A suggested fix to a
     protected path names `proposals/<plan ID>/<path>` and goes no further.
 
 ### Tests

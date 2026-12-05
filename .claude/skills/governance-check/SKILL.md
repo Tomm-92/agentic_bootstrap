@@ -1,17 +1,17 @@
 ---
 name: governance-check
-description: Check that every active control in governance/rules.yaml is implemented, proven, enforced and not weakened, and judge whether each failure is defensible and worth fixing. Use when the owner asks for a governance check or runs /governance-check, or before handing over a governance change. Reports only; never fixes.
+description: Check that every active control in governance/rules.yaml is implemented, proven, enforced and not weakened, and judge whether each failure is defensible and worth fixing. Use when the owner asks for a governance check or runs /governance-check, or before handing over a governance change. Writes its report to docs/execution-plans/governance-check.md; never fixes.
 argument-hint: "[--history <ref>] [--since <ref>]"
 ---
 
-Run the governance check and report on it. Never edit a file, and never start a
-subagent. Read only what a check below needs.
+Run the governance check and write its report. Edit no file except the report, and
+never start a subagent. Read only what a check below needs.
 
 ## 1. Run the script
 
 Run `.venv/bin/python -m scripts.check_governance $ARGUMENTS`. It takes tens of seconds,
-because it runs the tests the activation ledger cites. Paste its output unchanged, in a
-code block. Exit code 1 means at least one `fail`. If the command itself errors, report
+because it runs the tests the activation ledger cites. Keep its output unchanged, for
+the report. Exit code 1 means at least one `fail`. If the command itself errors, report
 the error and stop.
 
 - `--history <ref>` reads the baseline and each finding's commits from another branch.
@@ -64,6 +64,20 @@ Never change them. The checks below are judgement, so mark each one `ND`.
 
 ## 3. Report
 
+Write the report to `docs/execution-plans/governance-check.md`, replacing the last run's.
+Git keeps earlier runs. The edit gate always allows this path, so it works with or
+without an active plan. Start the file with a header:
+
+- the date;
+- the branch and commit (`git rev-parse --short HEAD`);
+- the governance hash (`git rev-parse HEAD:governance`);
+- the command and its exit code;
+- the baseline and history ref from the script's first line;
+- one line of counts: controls that pass, fail and can't be checked, and findings by
+  severity.
+
+Then these sections, in order:
+
 1. A table with one row per active control: rule, control, and the script's
    `implemented`, `evidence`, `enforced` and `not weakened` results.
 2. The findings, most severe first. Each one keeps the script's severity, message,
@@ -75,6 +89,12 @@ Never change them. The checks below are judgement, so mark each one `ND`.
    `docs/bootstrap-implementation/project_governance.md`. Only a fresh session under the
    armed settings proves them.
 7. The files the history doesn't cover.
+8. Owner actions: what the findings ask the owner to do or decide, most important first.
+9. The script's output, unchanged, in a code block.
+
+In the terminal, give only the counts line, the findings table and the owner actions,
+then link the report file. Don't commit it. The session's plan decides whether it is
+committed.
 
 ## 4. Fixes
 

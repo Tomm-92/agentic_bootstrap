@@ -357,7 +357,9 @@ through it to the durable log at `.sessions/sessions.db`.
 
 **Checking governance.** Run `/governance-check` at any time. It reports whether each
 active control is implemented, proven, enforced and not weakened, rates each failure by
-severity, and says whether the history defends it. It never fixes anything. Pass
+severity, and says whether the history defends it. It writes its report to
+`docs/execution-plans/governance-check.md`, replacing the last run's, and never fixes
+anything. Pass
 `--history <ref>` to explain findings from another branch's history, and `--since <ref>`
 to change the baseline. The script behind it is `scripts/check_governance.py`.
 

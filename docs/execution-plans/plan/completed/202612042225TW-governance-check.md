@@ -62,6 +62,8 @@ squashed.
   shape: front matter with `name` and `description`, cheap, no subagents, never
   edits. It runs the script, pastes the output unchanged, then adds the requirement
   11 judgement checks and the requirement 12 report.
+- `docs/execution-plans/governance-check.md` (new): the report each run writes,
+  replacing the last (decision 14).
 - `README.md`: one paragraph under "Governance", after **Runtime.**, naming
   `/governance-check`, its `--history` and `--since` options, and that it only
   reports.
@@ -90,6 +92,10 @@ squashed.
       subagent). Paste the output.
 - [x] Move this plan to `completed/`, delete `handover-project-gov-skill.md`, and
       commit.
+- [x] Reopened at the owner's request: the skill writes its report to
+      `docs/execution-plans/governance-check.md` on every run. Amend spec
+      requirements 12 and 13, the skill and the README. Write the first run's
+      report, rerun the checks, move the plan back to `completed/`, and commit.
 
 ## Risks
 
@@ -210,6 +216,16 @@ Spec gaps found while planning, resolved here:
     requirement 4)** isn't a separate check. Every removal, type change or move to
     `planned` of a D control is already a `rules.yaml` weakening. It is rated
     `critical` when no other D control on a `deny` safety rule passes.
+14. **The report file (owner decision, 2026-12-05, after completion).** Each run writes
+    `docs/execution-plans/governance-check.md`, replacing the last run's, and git
+    keeps the history. This reverses the intent's "terminal report only" and spec
+    requirement 13's "never edits files". The spec's requirements 12 and 13 are
+    amended to match.
+    - **Why `docs/execution-plans/`:** the edit gate exempts it, so the skill can
+      write the report in any session. A file in `docs/records/` would be refused
+      unless the active plan listed it in `scope_paths`.
+    - **What the skill doesn't do:** it doesn't commit the report. The session's
+      plan decides that.
 
 ## Owner actions
 
