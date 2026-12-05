@@ -105,7 +105,7 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
 - [x] **5. Sealed hash and the services split** in `app/governance.py`, with tests. Commit.
   This lands before the proposal, so `deployment_services` is never merged into tool targets.
 - [x] **6. `app/serve.py`** and `tests/unittests/test_serve.py`. Commit.
-- [ ] **7. Release tooling**: `scripts/release.py`, `Dockerfile`, `.dockerignore` (if the
+- [x] **7. Release tooling**: `scripts/release.py`, `Dockerfile`, `.dockerignore` (if the
   archive context needs it), `deploy/deployment.yaml`, `.gitignore`, and
   `tests/unittests/test_release.py`. Commit.
 - [ ] **8. Ledger rows** in `docs/records/governance_activation.md` for the four controls,
@@ -149,12 +149,9 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   proves the exclusion.
 - **Ledger and proposal `by` text drift.** `check_activation.py` refuses a planned control
   with no ledger row, so step 12 catches it.
-- **Open: the OTLP port (requirement 25).** The spec says the ADOT sidecar on
-  `localhost:4317`, which is OTLP's gRPC port. ADK 2.14.0 exports only over OTLP/HTTP
-  (`telemetry/setup.py` uses `opentelemetry-exporter-otlp-proto-http`; no gRPC exporter is
-  installed), whose standard port is 4318. Either the Dockerfile and `deployment_services`
-  use `localhost:4318`, or a gRPC exporter is added as a new dependency (DEP-001). Asked
-  the owner before step 7 sets it.
+- **The ADOT sidecar must accept OTLP/HTTP on 4318.** The Dockerfile sends telemetry there
+  (see Decisions). If infra's sidecar config enables only the gRPC receiver, no telemetry
+  arrives. The owner batch should confirm traces reach X-Ray.
 - **Release can't complete end to end** until infra tags the manifest contract (spec Concern
   1). The unit tests and the owner batch are the proof until then.
 
@@ -194,6 +191,13 @@ Steps 5 and 6: ruff, ruff format, vulture and mypy clean; `.venv/bin/pytest -q` 
 ways from a backup copy, then restored. Using the Cognito scope even when `aud` is present
 failed 18 tests. Dropping the path's `user_id` check failed 2. A body replay that never
 hands back to the server's `receive` failed the streamed `/run_sse` test.
+
+Step 7: all checks clean; `.venv/bin/pytest -q` gave 635 passed, 1 deselected.
+`test_release.py` runs the real `git` against a temporary repo, with stand-in `gh` and
+`docker` that record their arguments and the build context. One test unpacks that context,
+adds the seal from the build argument, and shows `governance_hash` accepts it: the path
+from `git archive` to the image's GOV-005 check holds end to end. Making the endpoint
+check always pass failed 4 tests.
 
 ## Decisions
 
@@ -241,6 +245,36 @@ hands back to the server's `receive` failed the streamed `/run_sse` test.
   stubbing `urlopen` doesn't cover it; past `fetch_data`, key selection and every check
   run for real. Tokens with time-based claims are built inside each test: one built at
   collection time expired out of the leeway during the full run.
+- **The OTLP port corrects requirement 25.** The spec says `localhost:4317`, which is OTLP's
+  gRPC port. ADK 2.14.0 exports only over OTLP/HTTP (`telemetry/setup.py`; no gRPC
+  exporter is installed), whose port is 4318. The owner chose `localhost:4318` on
+  2026-12-05, over adding a gRPC exporter. The Dockerfile sets
+  `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, and `deployment_services` lists
+  `localhost:4318`.
+- The seal goes in as a build argument: release pipes `git archive HEAD` straight into
+  `docker buildx build -` with `--build-arg GOVERNANCE_SHA=<HEAD:governance>`, and the
+  Dockerfile writes it to `/srv/agent/governance.sha`, failing the build if it's empty.
+  Nothing is unpacked to disk, so no `.dockerignore` is needed; it's in `scope_paths` but
+  isn't created.
+- The Dockerfile copies only `app/` and `governance/`. `requirements.txt` and
+  `requirements-dev.lock` are bind-mounted for the `pip install` step only, so they aren't
+  left in the image. That's narrower than requirement 4's list, not wider.
+- The base image is `python:3.14-slim@sha256:f57c4c23…0a604`, the multi-platform index
+  digest Docker Hub returned on 2026-12-05. buildx picks the arm64 image from it.
+- The manifest's fields are provisional (spec Concern 2): `deploy/deployment.yaml` without
+  `contract`, plus `image`, `commit`, `governance_sha` and the contract tag. Infra's schema
+  isn't tagged yet. Release validates against whatever the pinned tag holds, and a
+  mismatch writes nothing, so the mapping is adjusted once the contract exists.
+- Release checks two endpoints against `deployment_services`: the OIDC issuer's host and
+  the session store's host, matched case-insensitively with `fnmatchcase`. Without a
+  `deployment_services` key every endpoint is refused, so release fails closed until the
+  proposal is applied. It also refuses a name outside `[a-z0-9][a-z0-9-]*`, because the
+  name becomes a file path and an image repository.
+- Release never pushes. The ECR registry isn't in `deploy/deployment.yaml`, so the printed
+  push commands keep a `<shared-services ECR>` placeholder for the owner to fill in.
+- `scripts/release.py` imports `jsonschema` with `# type: ignore[import-untyped]`: it ships
+  no type stubs, and `types-jsonschema` would be a fourth package the owner hasn't
+  approved.
 - `test_adk_registers_the_pinned_routes` takes the `telemetry` fixture first. Otherwise
   `get_fast_api_app` installs ADK's own global OTel providers, and the in-memory ones that
   `test_telemetry.py` relies on are never used.

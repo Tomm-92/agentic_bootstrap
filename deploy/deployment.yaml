@@ -1,0 +1,20 @@
+# One client's deployment of this agent to agentic_infra. scripts/release.py reads it, and
+# refuses while any <placeholder> is left. Infra's CI checks the same values against the
+# client's client.yaml. Committed and reviewed in pull requests; it holds no secrets.
+name: <agent name, lowercase letters, digits and hyphens>
+client: <client id from agentic_infra>
+sizing: <sizing from agentic_infra>
+data_classification: <data classification the client is approved for>
+oidc:
+  issuer: <https://cognito-idp.REGION.amazonaws.com/POOL_ID, or the client's issuer>
+  audience: agents
+session_store:
+  host: <session store host, such as NAME.ID.REGION.rds.amazonaws.com>
+  database: <database name>
+# Exact origins of the client's web apps, such as https://app.example.com. No wildcards.
+allow_origins: []
+# The pinned version of infra's manifest contract.
+contract:
+  repo: <owner>/agentic_infra
+  tag: <manifest contract tag>
+  sha256: <SHA-256 of schemas/agent-manifest.schema.json at that tag>
