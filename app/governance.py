@@ -1,5 +1,6 @@
 """The runtime governance layer: fail closed, stamp evidence, re-inject rules, enforce budgets."""
 
+import hashlib
 import subprocess
 import time
 from collections.abc import Callable
@@ -22,6 +23,8 @@ from opentelemetry import metrics, trace
 from opentelemetry.trace import Span
 
 SHA_KEY = 'governance_sha'
+# Written next to governance/ by scripts/release.py: an image has no .git to read the hash from.
+SEAL = 'governance.sha'
 TOKENS_KEY = 'governance_tokens'
 # One state key per decision: parallel tool calls would overwrite each other's shared list.
 DECISION_PREFIX = 'governance_log:'
@@ -51,8 +54,43 @@ def _git(repo: Path, *args: str) -> str:
   return result.stdout.strip()
 
 
+def _git_object(kind: str, body: bytes) -> bytes:
+  # git's object ID, so the result can be compared with `git rev-parse HEAD:governance`.
+  return hashlib.sha1(f'{kind} {len(body)}\0'.encode() + body, usedforsecurity=False).digest()
+
+
+def _tree(folder: Path) -> bytes:
+  # Anything git wouldn't store, such as an empty folder or a symlink, changes the ID, so
+  # the check fails closed.
+  entries = []
+  for path in folder.iterdir():
+    name = path.name.encode()
+    if path.is_dir():
+      # git sorts a folder as if its name ended in '/'.
+      entries.append((name + b'/', b'40000 ' + name + b'\0' + _tree(path)))
+    else:
+      mode = b'100755' if path.stat().st_mode & 0o100 else b'100644'
+      blob = _git_object('blob', path.read_bytes())
+      entries.append((name, mode + b' ' + name + b'\0' + blob))
+  return _git_object('tree', b''.join(entry for _, entry in sorted(entries)))
+
+
+def _sealed_hash(root: Path) -> str:
+  try:
+    sealed = (root / SEAL).read_text().strip()
+    actual = _tree(root / 'governance').hex()
+  except OSError as error:
+    message = f'no .git in {root}, and the sealed governance is unreadable: {error}'
+    raise GovernanceError(message) from error
+  if actual != sealed:
+    raise GovernanceError(f'{root}/governance hashes to {actual}, not the sealed {sealed}')
+  return sealed
+
+
 def governance_hash(repo: Path) -> str:
   """Returns the committed governance hash, or raises while governance is unusable."""
+  if not (repo / '.git').exists():
+    return _sealed_hash(repo)
   sha = _git(repo, 'rev-parse', '-q', '--verify', 'HEAD:governance')
   if _git(repo, 'status', '--porcelain', '--', 'governance'):
     raise GovernanceError(f'{repo}/governance has uncommitted changes')
@@ -92,9 +130,12 @@ class GovernancePlugin(BasePlugin):
     self.budget: int = _load(repo, 'thresholds.yaml')['session_token_budget']
     self.output_root = repo / _load(repo, 'profile.yaml')['product_agent']['output_root']
     self.tools: dict[str, dict[str, Any]] = _load(repo, 'tools.yaml')['tools']
+    # deployment_services receive telemetry and sessions from the deployed agent; no tool
+    # may target them (DATA-001).
     self.services = {
       service
-      for services in _load(repo, 'allowlists/services.yaml').values()
+      for key, services in _load(repo, 'allowlists/services.yaml').items()
+      if key != 'deployment_services'
       for service in services
     }
     runtime_rules = [

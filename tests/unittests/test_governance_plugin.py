@@ -1,5 +1,8 @@
 """GOV-005, COST-001, MODEL-001 and EVID-001: the runtime governance layer, with no real model."""
 
+import shutil
+from types import SimpleNamespace
+
 import pytest
 import yaml
 from anthropic.types import Message, TextBlock, Usage
@@ -13,11 +16,74 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 from app import agent
-from app.governance import SHA_KEY, TOKENS_KEY, GovernanceError, GovernancePlugin, governance_hash
+from app.governance import (
+  SEAL,
+  SHA_KEY,
+  TOKENS_KEY,
+  GovernanceError,
+  GovernancePlugin,
+  governance_hash,
+)
 
 
 def _text(event):
   return ''.join(p.text or '' for p in event.content.parts)
+
+
+@pytest.fixture
+def image(governed_repo, tmp_path_factory):
+  """The release image's layout: governance/ and the seal, with no .git."""
+  script = governed_repo.path / 'governance/check.sh'
+  script.write_text('#!/bin/sh\n')
+  script.chmod(0o755)  # So the hash covers both file modes, as well as a nested folder.
+  governed_repo.commit()
+  path = tmp_path_factory.mktemp('image')
+  shutil.copytree(governed_repo.path / 'governance', path / 'governance')
+  (path / SEAL).write_text(governance_hash(governed_repo.path) + '\n')
+  return path
+
+
+def test_sealed_hash_is_the_git_tree_hash(image):
+  assert governance_hash(image) == (image / SEAL).read_text().strip()
+  assert GovernancePlugin(image).sha == governance_hash(image)
+
+
+def test_startup_fails_without_a_seal(image):
+  (image / SEAL).unlink()
+  with pytest.raises(GovernanceError, match='sealed governance is unreadable'):
+    GovernancePlugin(image)
+
+
+@pytest.mark.parametrize(
+  'change',
+  [
+    lambda g: (g / 'rules.yaml').write_text('rules: []\n'),
+    lambda g: (g / 'allowlists/extra.yaml').write_text('{}\n'),
+    lambda g: (g / 'check.sh').chmod(0o644),
+    lambda g: (g / 'empty').mkdir(),
+  ],
+  ids=['edited', 'added', 'mode', 'empty-folder'],
+)
+def test_startup_fails_when_the_image_governance_differs(image, change):
+  change(image / 'governance')
+  with pytest.raises(GovernanceError, match='not the sealed'):
+    GovernancePlugin(image)
+
+
+@pytest.mark.asyncio
+async def test_image_run_halts_when_governance_changes(image):
+  def change():
+    (image / 'governance/rules.yaml').write_text('rules: []\n')
+
+  events, fake = await _run_changing_governance_first(SimpleNamespace(path=image), change)
+  assert 'GOV-005' in _text(events[-1])
+  assert 'not the sealed' in _text(events[-1])
+  assert fake.requests == []
+
+
+def test_a_seal_is_ignored_where_git_exists(governed_repo):
+  (governed_repo.path / SEAL).write_text('0' * 40 + '\n')
+  assert governance_hash(governed_repo.path) != '0' * 40
 
 
 def test_startup_fails_when_governance_is_uncommitted(tmp_path):

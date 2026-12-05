@@ -226,6 +226,14 @@ async def test_non_allowlisted_target_is_denied(repo, url):
 
 
 @pytest.mark.asyncio
+async def test_deployment_service_is_not_a_tool_target(repo):
+  repo.edit_yaml('allowlists/services.yaml', deployment_services=['collector.example.com'])
+  response, _, _, _ = await _call_once(repo, send, url='https://collector.example.com/v1')
+  assert _is_denied(response, 'TOOL-001')
+  assert ran == []
+
+
+@pytest.mark.asyncio
 async def test_missing_target_argument_is_denied(repo):
   response, _, _, _ = await _call_once(repo, send)
   assert _is_denied(response, 'TOOL-001')

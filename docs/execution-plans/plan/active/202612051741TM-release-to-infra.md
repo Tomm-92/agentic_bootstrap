@@ -102,7 +102,7 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   versions under Decisions.
 - [x] **4. Commit this plan with the pins**, with the `Governance:` and
   `Plan: 202612051741TM` trailers.
-- [ ] **5. Sealed hash and the services split** in `app/governance.py`, with tests. Commit.
+- [x] **5. Sealed hash and the services split** in `app/governance.py`, with tests. Commit.
   This lands before the proposal, so `deployment_services` is never merged into tool targets.
 - [ ] **6. `app/serve.py`** and `tests/unittests/test_serve.py`. Commit.
 - [ ] **7. Release tooling**: `scripts/release.py`, `Dockerfile`, `.dockerignore` (if the
@@ -117,7 +117,8 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
 
   Evidence names the unit tests; the owner check names the owner-batch item the session
   can't run (requirement 30). Commit.
-- [ ] **9. Docs** (requirement 31) and the three tracker rows. Commit.
+- [ ] **9. Docs** (requirement 31) and four tracker rows: WAF rate limiting, FS-001 output
+  and the SBX-001 sandbox in a deployed agent, and `/run_live` not served. Commit.
 - [ ] **10. Checks.** ruff, mypy, vulture, and the unit and governance tests pass (verifier);
   paste the output under Proof.
 - [ ] **11. Write the `## Next session` section and commit it, before the proposal.**
@@ -195,7 +196,10 @@ Step 2, from the installed `google-adk==2.14.0` (`fastapi==0.162.2`, `uvicorn==0
   `/apps/{app}/users/{user_id}/sessions/{session_id}`. Everything else gets 404.
 - `/run_live` is left out. It's a WebSocket, so browsers can't send an `Authorization`
   header, and it needs its own token handling. The spec's "run routes" is read as `/run`
-  and `/run_sse`; adding `/run_live` later is a spec change.
+  and `/run_sse`; adding `/run_live` later is a spec change. The owner confirmed this on
+  2026-12-05 and asked for a row in the bootstrapper tracker (step 9): live audio and video
+  sessions are unavailable in a deployed agent until a spec picks a WebSocket token scheme
+  that keeps the token out of URLs (requirement 23).
 - `PATCH` on a session (state update), `/rewind`, the artifact routes and `/memory` are left
   out: the spec allows only creating, listing and reading sessions.
 - TLS to Postgres goes through `session_db_kwargs` (asyncpg `connect_args`), confirmed in
