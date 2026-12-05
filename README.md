@@ -23,7 +23,8 @@ already applied in every clone, so you only run the fourth:
 
 First set up your clone. Then run the example agent, or design your own in four more
 steps: know what your agent is for, check the prerequisites, run file 4, then apply
-what it proposes.
+what it proposes. Releasing the agent to `agentic_infra` is a separate, optional step
+(step 7).
 
 ### 1. Set up your clone
 
@@ -170,6 +171,61 @@ Before your first release, also sign off `docs/records/security.md`, as item 7 o
 
 From then on, build your agent one change at a time, with one execution plan per
 session, as described in [How it works](#how-it-works).
+
+### 7. Optional: release to agentic_infra
+
+Do this yourself, when a client needs the agent deployed. Nothing in the governance run
+calls it, and it works on any committed `app/`, the placeholder agent included, so you
+can prove the path to `agentic_infra` before or after the run.
+
+`agentic_infra` runs agents on ECS Fargate (arm64), one AWS account per client. It needs
+an image in the shared-services ECR and a manifest that passes its schema. The release
+command builds both from your last commit.
+
+**You need:** Docker with `buildx`, the `gh` CLI signed in with read access to
+`agentic_infra`, and a manifest contract tag in `agentic_infra` that requires the OIDC
+settings. Until infra tags one, the release can't validate a manifest, and stops.
+
+1. **Fill in `deploy/deployment.yaml`** for the client: the name, client, sizing, data
+   classification, OIDC issuer and audience, session store, the exact origins of the
+   client's web apps, and the contract's tag and SHA-256. Commit it. Release refuses while
+   a `<placeholder>` is left, and refuses an issuer or session store host that matches no
+   pattern in `deployment_services` in `governance/allowlists/services.yaml` (DATA-001).
+2. **Release:**
+
+   ```bash
+   .venv/bin/python -m scripts.release
+   ```
+
+   It refuses while a tracked file differs from `HEAD`, and builds only from
+   `git archive HEAD`. It fetches infra's `schemas/agent-manifest.schema.json` at the
+   pinned tag, checks its SHA-256 and validates the manifest. Then it builds a
+   `linux/arm64` image tagged `agents/<name>:<first 12 characters of the commit>`, and
+   writes `dist/<name>.yaml`. A hash mismatch or a failed validation writes nothing.
+3. **Push the image and open the infra pull request.** Release prints the push commands,
+   and never pushes. Open a pull request in `agentic_infra` with `dist/<name>.yaml`.
+   Infra's CI checks it against the client's `client.yaml` and `policy/agent.rego`.
+
+The image holds only `app/`, `governance/` and a seal of the governance hash. With no
+`.git`, the agent rebuilds `governance/`'s git tree hash and refuses to start, or to run,
+unless it matches the seal (GOV-005). It serves ADK's API on port 8080 behind OIDC bearer
+tokens, keeps sessions in the client's Postgres, and sends telemetry to the ADOT sidecar
+on `localhost:4318` with prompt capture off. `ARCHITECTURE.md` describes the served API,
+and `docs/records/security.md` the checks to sign off before the first release.
+
+Infra sets these environment variables. `app/serve.py` refuses to start without them, and
+its errors name a variable, never its value:
+
+| Variable | Holds |
+| --- | --- |
+| `OIDC_ISSUER` | The token issuer, an https URL |
+| `OIDC_AUDIENCE` | The audience a token must name, such as `agents` |
+| `SESSION_STORE_URL` | `postgresql+asyncpg://…?ssl=require` (or `verify-ca`, `verify-full`), from Secrets Manager |
+| `ALLOW_ORIGINS` | Comma-separated exact origins, from `allow_origins` |
+| `ANTHROPIC_API_KEY` | The model key, from Secrets Manager |
+
+Local runs don't change: `scripts/local_session.py` and `adk web` never go through
+`app/serve.py`.
 
 ## Why a bootstrap repo
 

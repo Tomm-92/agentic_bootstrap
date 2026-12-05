@@ -19,6 +19,7 @@ it.
 | Retrieved content | Tool results | Data, and can carry prompt injection. Phase A03 keeps it from the agent that acts. |
 | Model output | Tool calls and text | Untrusted. Every tool call passes the before-tool policy before it runs. |
 | Produced output | Files under `<output_root>/<work item>/` | Written only inside the work item's folder (FS-001). Phase A02 verifies it in a sandbox. |
+| Served API, deployed only | HTTP requests to `app/serve.py` | Untrusted until the token checks pass. `/health` is the only open route. The token's `sub` is the user, and a request naming any other `user_id` is refused. See [The deployed agent](#the-deployed-agent). |
 
 ## Where each runtime rule is enforced
 
@@ -26,10 +27,10 @@ it.
 | --- | --- | --- |
 | GOV-002 | Owner review, plus the build-time controls | Build-time |
 | GOV-003 | `tests/governance/test_rules.py` | Commit |
-| GOV-005 | `GovernancePlugin.__init__`, `before_run_callback`, `on_event_callback` | Built |
-| EVID-001 | `DatabaseSessionService` in `scripts/local_session.py`, and `adk web`'s `SqliteSessionService` at `app/.adk/session.db`; compaction off through `app` | Built |
+| GOV-005 | `GovernancePlugin.__init__`, `before_run_callback`, `on_event_callback`; in an image, `governance_hash` checks `governance/` against the seal | Built |
+| EVID-001 | `DatabaseSessionService` in `scripts/local_session.py`, and `adk web`'s `SqliteSessionService` at `app/.adk/session.db`; compaction off through `app`. Deployed, `app/serve.py` accepts only a Postgres store and serves no deletion | Built |
 | SEC-002 | Gitleaks in CI; phase A02 adds `verify.sh` | CI |
-| DATA-001 | `tests/governance/test_observability.py`, ORR sign-off (S09); phase A02 adds the sandbox | Commit, review |
+| DATA-001 | `tests/governance/test_observability.py`, ORR sign-off (S09); phase A02 adds the sandbox. For a release, `scripts/release.py` checks endpoints against `deployment_services`, and `app/serve.py` checks tokens and users | Commit, release, review |
 | DEP-001 | Owner review, CI audit; phase A01 adds the runtime check | CI |
 | COST-001 | `before_model_callback` and `after_model_callback` | Built |
 | MODEL-001 | `tests/unittests/test_governance_plugin.py`; phase A04 adds evals | Commit |
@@ -42,11 +43,38 @@ it.
 | OBS-001 | `tests/unittests/test_telemetry.py` | Commit |
 | QUAL-001 | Quality score test (S09) | Stage 9 |
 
+## The deployed agent
+
+`scripts/release.py` builds an image for `agentic_infra` from `git archive HEAD`
+(README, step 7). In the image, `python -m app.serve` runs ADK's API server, built with
+`get_fast_api_app` and no dev UI, behind an ASGI guard in `app/serve.py`:
+
+| Route | Served |
+| --- | --- |
+| `GET /health` | Open. Returns the governance hash, or 503 once governance is unusable |
+| `POST /run`, `POST /run_sse` | With a token, for the token's own `user_id` |
+| `GET`, `POST` `/apps/{app}/users/{user_id}/sessions[/{session_id}]` | With a token, for the token's own `user_id` |
+| Anything else, including session deletion, `/run_live`, artifacts, debug and eval routes | 404, or a closed WebSocket |
+
+A token must be RS256-signed by a key from the issuer's JWKS, found through
+`<OIDC_ISSUER>/.well-known/openid-configuration`. Its `iss` must equal `OIDC_ISSUER`, and
+`exp` and `nbf` must hold, with 60 seconds of leeway. Its `aud` must contain
+`OIDC_AUDIENCE`. Only when it has no `aud`, as Cognito access tokens don't, its `scope`
+must contain `<OIDC_AUDIENCE>/invoke`. ADK looks sessions up by app, user and session ID,
+so binding every request to the token's `sub` keeps each caller to their own sessions.
+
+`tests/unittests/test_serve.py` pins ADK 2.14.0's route list, so an ADK upgrade that adds
+a route fails a test before the route can be served.
+
+Sessions go to Postgres in the client's account over TLS. Telemetry goes over OTLP/HTTP to
+the ADOT sidecar on `localhost:4318`, with `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`.
+The model is still reached through the Anthropic API.
+
 ## Telemetry invariants
 
 | Span | Carries |
 | --- | --- |
-| Every model and tool span | `session.id`, `user.id`, `governance.sha`, `guardrail.result` |
+| Every model and tool span | `session.id`, `user.id` (deployed, the token's `sub`), `governance.sha`, `guardrail.result` |
 | `governance.model_call` | `model.id`, `tokens.input`, `tokens.output`, `latency.ms` |
 | `execute_tool <name>` | `tool.name`, `tool.tier` |
 

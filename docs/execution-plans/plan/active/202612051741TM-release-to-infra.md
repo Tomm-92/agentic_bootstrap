@@ -117,8 +117,9 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
 
   Evidence names the unit tests; the owner check names the owner-batch item the session
   can't run (requirement 30). Commit.
-- [ ] **9. Docs** (requirement 31) and four tracker rows: WAF rate limiting, FS-001 output
-  and the SBX-001 sandbox in a deployed agent, and `/run_live` not served. Commit.
+- [x] **9. Docs** (requirement 31) and five tracker rows: WAF rate limiting, FS-001 output
+  and the SBX-001 sandbox in a deployed agent, `/run_live` not served, and TLS to the
+  session store without certificate checks. Commit.
 - [ ] **10. Checks.** ruff, mypy, vulture, and the unit and governance tests pass (verifier);
   paste the output under Proof.
 - [ ] **11. Write the `## Next session` section and commit it, before the proposal.**
