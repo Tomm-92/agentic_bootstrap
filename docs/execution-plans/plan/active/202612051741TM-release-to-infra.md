@@ -1,0 +1,223 @@
+---
+id: '202612051741TM'
+rules: [SCOPE-001, SCOPE-002, GOV-002, GOV-004, GOV-005, GOV-006, GOV-007, DATA-001, EVID-001, DEP-001, SEC-001, SEC-002, COST-001]
+scope_paths:
+  - app/governance.py
+  - app/serve.py
+  - scripts/release.py
+  - Dockerfile
+  - .dockerignore
+  - deploy/deployment.yaml
+  - .gitignore
+  - requirements.txt
+  - requirements-dev.txt
+  - requirements-dev.lock
+  - tests/unittests/test_governance_plugin.py
+  - tests/unittests/test_tool_policy.py
+  - tests/unittests/test_serve.py
+  - tests/unittests/test_release.py
+  - README.md
+  - ARCHITECTURE.md
+  - docs/records/security.md
+  - docs/records/governance_activation.md
+  - docs/bootstrapper_tech_debt_tracker.md
+  - proposals/202612051741TM/*
+---
+
+# Plan 202612051741TM: release-to-infra
+
+## Goal
+
+Intent: [202612051741TM-release-to-infra](../../intent/202612051741TM-release-to-infra.md)
+Spec: [202612051741TM-release-to-infra](../../spec/202612051741TM-release-to-infra.md)
+
+Build the optional release path to `agentic_infra` the accepted spec describes: one command,
+`.venv/bin/python -m scripts.release`, that builds a linux/arm64 image from `git archive HEAD`
+with the governance hash sealed in, and writes `dist/<name>.yaml` checked against infra's
+pinned, hash-verified manifest schema. The image serves ADK's API through `app/serve.py`
+behind OIDC bearer tokens, a route allowlist and per-`sub` session binding, with sessions in
+Postgres. Changes to `governance/` go to `proposals/202612051741TM/`, handed over only after
+a committed `## Next session` section.
+
+Work happens on `governance/release-to-infra` (GOV-007), under governance
+`9c99874943468e8e866131985c3c80a664702b7c`.
+
+## Files that change
+
+- `.venv/` (ignored, not committed): created first, see step 1.
+- `requirements.txt`: add `asyncpg` and `PyJWT[crypto]` with ranges (DEP-001).
+- `requirements-dev.txt`: add `jsonschema` with a range (DEP-001).
+- `requirements-dev.lock`: re-frozen, adding `asyncpg` and `PyJWT` pins. `jsonschema==4.26.0`
+  is already pinned as a transitive dependency and stays as is.
+- `app/governance.py`: `governance_hash` gains the no-`.git` branch (requirements 13–14):
+  rebuild the git tree hash of `governance/` with `hashlib` (`blob <size>\0` per file, tree
+  objects with modes, sorted as git sorts) and compare it with the sealed file next to
+  `governance/`; raise `GovernanceError` when the seal is missing or differs.
+  `GovernancePlugin.services` leaves out the `deployment_services` key (requirement 27).
+- `app/serve.py`: new. `build_app()` wraps ADK's `get_fast_api_app` (`web=False`) in an ASGI
+  middleware for `/health`, the route allowlist, RS256 token checks with `PyJWKClient`, and
+  `sub`/`user_id` binding; refuses to start on missing or wrong env (requirements 16–23).
+  `python -m app.serve` runs uvicorn on 8080.
+- `scripts/release.py`: new. Clean-tree check, reads `deploy/deployment.yaml`, placeholder and
+  `deployment_services` checks, `git archive HEAD` build context plus the seal, `docker buildx
+  --platform linux/arm64 --load`, `gh api` schema fetch, SHA-256 check, `jsonschema`
+  validation, writes `dist/<name>.yaml`, prints the push command (requirements 3–12).
+- `Dockerfile`: new. Base pinned by digest, non-root user, copies `app/`, `governance/`,
+  `requirements.txt`, `requirements-dev.lock` (for `-c`) and the seal;
+  `PYTHONDONTWRITEBYTECODE=1`, `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`; runs
+  `python -m app.serve`.
+- `deploy/deployment.yaml`: new, with template placeholders.
+- `.gitignore`: add `dist/`.
+- `tests/unittests/test_governance_plugin.py`: sealed-hash tests (match, missing seal, edited
+  file, added file, mode change, `.git` present ignores the seal).
+- `tests/unittests/test_tool_policy.py`: an entry in `deployment_services` is refused as a
+  tool target.
+- `tests/unittests/test_serve.py`: new. Test RSA key, stubbed JWKS, SQLite session store;
+  covers requirements 17–23: both Cognito audience forms, wrong `aud` with a matching scope,
+  `exp`/`nbf` leeway, a foreign `user_id` gets 403, the pinned ADK route list with 404 for
+  the rest, the CORS wildcard refusal, env refusals that never echo values, and no token in
+  logs, spans or events.
+- `tests/unittests/test_release.py`: new. Stubbed `gh` and `docker`; covers requirements 3, 8,
+  10 and 11.
+- `docs/records/governance_activation.md`: four rows for the new planned controls (step 8).
+- `README.md`, `ARCHITECTURE.md`, `docs/records/security.md`,
+  `docs/bootstrapper_tech_debt_tracker.md`: requirement 31, and tracker rows for rate
+  limiting (WAF), FS-001 output and the SBX-001 sandbox in a deployed agent.
+- `proposals/202612051741TM/governance/allowlists/services.yaml` and
+  `proposals/202612051741TM/governance/rules.yaml`: requirements 26 and 28.
+
+## Order of work
+
+- [x] **1. Create the `.venv` first.** `python3.14 -m venv .venv && .venv/bin/pip install -r
+  requirements-dev.lock`. First, because the spec relies on checking ADK's API and route list
+  against `.venv/lib/python3.14/site-packages/google/adk/`, and the edit gate runs
+  `.venv/bin/python` on every edit. The sandbox's proxy failed pip's TLS check
+  (`OSStatus -26276`), so the owner ran the install.
+- [x] **2. Verify ADK against the installed source.** Results under Proof and Decisions.
+- [x] **3. Pin the three approved packages** (DEP-001, approved with the spec). Add `asyncpg`
+  and `PyJWT[crypto]` to `requirements.txt` and `jsonschema` to `requirements-dev.txt`, each
+  with a `>=installed,<next major` range; install; re-lock with
+  `.venv/bin/pip freeze > requirements-dev.lock`. Check the lock diff adds only `asyncpg` and
+  `PyJWT` (and their own dependencies, if any) and moves no existing pin. Record the
+  versions under Decisions.
+- [x] **4. Commit this plan with the pins**, with the `Governance:` and
+  `Plan: 202612051741TM` trailers.
+- [ ] **5. Sealed hash and the services split** in `app/governance.py`, with tests. Commit.
+  This lands before the proposal, so `deployment_services` is never merged into tool targets.
+- [ ] **6. `app/serve.py`** and `tests/unittests/test_serve.py`. Commit.
+- [ ] **7. Release tooling**: `scripts/release.py`, `Dockerfile`, `.dockerignore` (if the
+  archive context needs it), `deploy/deployment.yaml`, `.gitignore`, and
+  `tests/unittests/test_release.py`. Commit.
+- [ ] **8. Ledger rows** in `docs/records/governance_activation.md` for the four controls,
+  with their `by` text exactly as in the proposal:
+  - GOV-005, `sealed governance hash checked against the image's governance/ tree at startup and every run`, `{type: D, at: runtime}`
+  - DATA-001, `scripts/release.py refuses deployment endpoints outside deployment_services`, `{type: D, at: release}`
+  - DATA-001, `app/serve.py accepts only valid OIDC tokens and serves each caller only their own sessions`, `{type: D, at: runtime}`
+  - EVID-001, `app/serve.py accepts only a Postgres session store and serves no session deletion`, `{type: D, at: runtime}`
+
+  Evidence names the unit tests; the owner check names the owner-batch item the session
+  can't run (requirement 30). Commit.
+- [ ] **9. Docs** (requirement 31) and the three tracker rows. Commit.
+- [ ] **10. Checks.** ruff, mypy, vulture, and the unit and governance tests pass (verifier);
+  paste the output under Proof.
+- [ ] **11. Write the `## Next session` section and commit it, before the proposal.**
+  Applying the proposal changes the governance hash and blocks this session (GOV-006), so
+  the handover goes first: where the work stands, exactly what the owner applies and how,
+  and the new session's first steps.
+- [ ] **12. The governance proposal.** Write
+  `proposals/202612051741TM/governance/allowlists/services.yaml` (the current file plus
+  `deployment_services` host patterns for the ADOT sidecar, X-Ray, Amazon Managed
+  Prometheus, CloudWatch Logs, RDS and Cognito) and
+  `proposals/202612051741TM/governance/rules.yaml` (the current file plus the four planned
+  controls). Run
+  `.venv/bin/python scripts/check_activation.py proposals/202612051741TM/governance/rules.yaml`
+  until it reports nothing. Commit, then hand over and stop.
+- [ ] **13. Next session**, after the owner applies the proposal: as `## Next session` says.
+- [ ] Move this plan to `completed/`.
+
+## Risks
+
+- **pip blocked by the sandbox.** It was, at steps 1 and 3; the owner ran both installs.
+  Any later install needs the owner too.
+- **ADK's route list changes on upgrade.** The route test pins the 2.14.0 list (spec
+  Concern 3).
+- **Re-locking moves other pins.** Step 3 checks the diff; an unrelated move is reverted or
+  raised with the owner.
+- **Ordering of the services split.** If the proposal applied before step 5,
+  `deployment_services` hosts would become tool targets. Step 5 commits first, and its test
+  proves the exclusion.
+- **Ledger and proposal `by` text drift.** `check_activation.py` refuses a planned control
+  with no ledger row, so step 12 catches it.
+- **Release can't complete end to end** until infra tags the manifest contract (spec Concern
+  1). The unit tests and the owner batch are the proof until then.
+
+## Proof
+
+Step 2, from the installed `google-adk==2.14.0` (`fastapi==0.162.2`, `uvicorn==0.54.0`):
+
+- `google.adk.cli.fast_api.get_fast_api_app` takes keyword-only `agents_dir`,
+  `session_service_uri`, `session_db_kwargs`, `allow_origins`, `web` (required),
+  `use_local_storage`, `artifact_service_uri`, among others.
+- `session_db_kwargs` is merged into the database session service's engine kwargs
+  (`cli/utils/service_factory.py`).
+- `DatabaseSessionService` maps the `postgresql` dialect to the `asyncpg` driver
+  (`sessions/database_session_service.py`).
+- Routes registered with `web=False`:
+
+  ```text
+  GET     /openapi.json, /docs, /docs/oauth2-redirect, /redoc
+  GET     /health, /version, /list-apps
+  POST    /agent-identity/finalize
+  GET     /apps/{app_name}/app-info
+  GET     /apps/{app_name}/users/{user_id}/sessions
+  POST    /apps/{app_name}/users/{user_id}/sessions
+  GET     /apps/{app_name}/users/{user_id}/sessions/{session_id}
+  POST    /apps/{app_name}/users/{user_id}/sessions/{session_id}
+  DELETE  /apps/{app_name}/users/{user_id}/sessions/{session_id}
+  PATCH   /apps/{app_name}/users/{user_id}/sessions/{session_id}
+  POST    /apps/{app_name}/users/{user_id}/sessions/{session_id}/rewind
+  GET/POST/DELETE .../sessions/{session_id}/artifacts... (7 routes)
+  PATCH   /apps/{app_name}/users/{user_id}/memory
+  POST    /run, /run_sse
+  WS      /run_live (user_id and session_id as query parameters)
+  ```
+
+## Decisions
+
+- `.venv` is created before anything else, because the edit gate runs `.venv/bin/python`
+  on every edit and the spec's ADK checks read the installed source. It's ignored and
+  outside `scope_paths`: it's an environment, not a change. The plan file was written after
+  step 2, rather than at step 4, so the ADK findings are recorded before step 3 waits on the
+  owner; it's still committed with the pins.
+- Served routes (requirement 20): `GET /health` (answered by the middleware, ahead of ADK's
+  own `/health`, so it carries the governance hash), `POST /run`, `POST /run_sse`, and
+  `GET`/`POST` on `/apps/{app}/users/{user_id}/sessions` and
+  `/apps/{app}/users/{user_id}/sessions/{session_id}`. Everything else gets 404.
+- `/run_live` is left out. It's a WebSocket, so browsers can't send an `Authorization`
+  header, and it needs its own token handling. The spec's "run routes" is read as `/run`
+  and `/run_sse`; adding `/run_live` later is a spec change.
+- `PATCH` on a session (state update), `/rewind`, the artifact routes and `/memory` are left
+  out: the spec allows only creating, listing and reading sessions.
+- TLS to Postgres goes through `session_db_kwargs` (asyncpg `connect_args`), confirmed in
+  step 6 against asyncpg's installed source.
+- `jsonschema` is already pinned at 4.26.0 as a transitive dependency; the plan makes it a
+  direct, ranged dependency in `requirements-dev.txt` and keeps that pin.
+- Step 3 pins: `asyncpg>=0.32,<0.33` (0.x, so a minor release may break; locked 0.32.0),
+  `PyJWT[crypto]>=2.15,<3` (locked 2.15.1; `cryptography==50.0.2` was already pinned) and
+  `jsonschema>=4.26,<5` (locked 4.26.0). The owner ran the install, because the sandbox
+  can't reach PyPI. The re-frozen lock adds exactly the `asyncpg` and `PyJWT` lines, and no
+  other pin moved.
+- The new DATA-001 release control uses `at: release`; `test_rules.py` checks only the
+  control's keys, not the `at` value.
+- `deployment_services` holds host patterns matched with `fnmatch`, as the spec's Design
+  says.
+
+## Owner actions
+
+- Done: created `.venv`, installed the two new packages, and set
+  `core.hooksPath` to `.githooks` (GOV-004).
+- Review and apply `proposals/202612051741TM/` as `## Next session` describes. The commit
+  that applies it also deletes `proposals/202612051741TM/`.
+- Run the owner batch (requirement 30).
+- Push and open the pull request. Later, push the image and open the infra pull request with
+  `dist/<name>.yaml`.

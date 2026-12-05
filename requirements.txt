@@ -1,2 +1,4 @@
 google-adk[db,otel]>=2.14,<3
 anthropic>=2.6,<3
+asyncpg>=0.32,<0.33
+PyJWT[crypto]>=2.15,<3
