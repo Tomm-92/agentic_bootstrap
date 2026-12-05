@@ -126,7 +126,7 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   Applying the proposal changes the governance hash and blocks this session (GOV-006), so
   the handover goes first: where the work stands, exactly what the owner applies and how,
   and the new session's first steps.
-- [ ] **12. The governance proposal.** Write
+- [x] **12. The governance proposal.** Write
   `proposals/202612051741TM/governance/allowlists/services.yaml` (the current file plus
   `deployment_services` host patterns for the ADOT sidecar, X-Ray, Amazon Managed
   Prometheus, CloudWatch Logs, RDS and Cognito) and
@@ -168,7 +168,12 @@ On `governance/release-to-infra`:
 
 ```bash
 .venv/bin/python scripts/check_activation.py proposals/202612051741TM/governance/rules.yaml
+# Expected, exit 1: "a control was added or removed" for GOV-005, EVID-001 and DATA-001,
+# and nothing else. This mode refuses any added control; a missing ledger row would show.
+git show HEAD:governance/rules.yaml > "$TMPDIR/base-rules.yaml"
 cp -R proposals/202612051741TM/. . && rm -rf proposals/202612051741TM
+.venv/bin/python scripts/check_activation.py --since "$TMPDIR/base-rules.yaml"
+# Expected: "The proposal passes." This is the check CI runs.
 git add -A && git commit -m "Apply proposal 202612051741TM" \
   -m "Governance: $(git rev-parse HEAD:governance)
 Plan: 202612051741TM"
@@ -283,6 +288,15 @@ tests passed. Auto mode refused the free scripted session
 `test_serve.py::test_a_streamed_run_for_the_caller_completes` runs the same agent tree
 through ADK's loader with the scripted model.
 
+Step 12: the proposal adds four lines to `rules.yaml` and the `deployment_services` key to
+`services.yaml`, and changes nothing else. `check_activation.py` in plain mode reported
+only `GOV-005`, `EVID-001` and `DATA-001: a control was added or removed`. `activations()`
+found nothing, and every control has exactly `type`, `at`, `by` and `status`. In a scratch
+copy with the proposal applied, `GovernancePlugin`'s tool targets were unchanged
+(`api.anthropic.com` and the three local exporters). `check_deployment` accepted a Cognito
+issuer and an RDS host, and refused `login.evil.example.com` and
+`cognito-idp.eu-west-2.amazonaws.com.evil.example.com`.
+
 ## Decisions
 
 - `.venv` is created before anything else, because the edit gate runs `.venv/bin/python`
@@ -359,6 +373,11 @@ through ADK's loader with the scripted model.
 - `scripts/release.py` imports `jsonschema` with `# type: ignore[import-untyped]`: it ships
   no type stubs, and `types-jsonschema` would be a fourth package the owner hasn't
   approved.
+- `check_activation.py`'s plain mode can't report nothing for this proposal, as step 12
+  first asked: `problems()` refuses any control added to an existing rule, and
+  requirement 28 adds four. It reports exactly the three rules that gain one, and no
+  missing ledger row. CI's `--since` mode, which checks only activations, passes. The
+  handover gives the owner both.
 - `test_adk_registers_the_pinned_routes` takes the `telemetry` fixture first. Otherwise
   `get_fast_api_app` installs ADK's own global OTel providers, and the in-memory ones that
   `test_telemetry.py` relies on are never used.
