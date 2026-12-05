@@ -58,6 +58,7 @@ rules:
     kind: safety
     controls:
       - {type: D, at: runtime, by: governance layer fails closed at startup and halts on hash change (S06), status: active}
+      - {type: D, at: runtime, by: sealed governance hash checked against the image's governance/ tree at startup and every run, status: planned}
 
   - id: GOV-006
     applies_to: [build]
@@ -112,6 +113,7 @@ rules:
     controls:
       - {type: D, at: commit, by: Governance and Plan trailers enforced by commit-msg (S04), status: active}
       - {type: D, at: runtime, by: durable session log with compaction off (S06), status: active}
+      - {type: D, at: runtime, by: app/serve.py accepts only a Postgres session store and serves no session deletion, status: planned}
 
   # --- Secrets and data --------------------------------------------------
   - id: SEC-001
@@ -144,6 +146,8 @@ rules:
       - {type: D, at: ci, by: test that collector exporters match the allowlist (S08), status: active}
       - {type: D, at: runtime, by: sandbox containers run without a TTY or exec access (A02), status: planned}
       - {type: H, at: review, by: ORR data-handling sign-off (S09), status: planned}
+      - {type: D, at: release, by: scripts/release.py refuses deployment endpoints outside deployment_services, status: planned}
+      - {type: D, at: runtime, by: app/serve.py accepts only valid OIDC tokens and serves each caller only their own sessions, status: planned}
 
   # --- Dependencies, cost and models -------------------------------------
   - id: DEP-001

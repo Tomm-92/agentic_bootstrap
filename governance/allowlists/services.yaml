@@ -5,3 +5,15 @@ telemetry_exporters: ['tempo:4317', 'http://prometheus:9090/api/v1/otlp', 'http:
 package_registries: []
 external_targets: []
 mcp_servers: []
+# DATA-001. Host patterns (fnmatch) for what a deployed agent sends data to on
+# agentic_infra: the ADOT sidecar over OTLP/HTTP, X-Ray, Amazon Managed Prometheus,
+# CloudWatch Logs, the RDS session store and the Cognito issuers. scripts/release.py
+# checks deploy/deployment.yaml's endpoints against them. GovernancePlugin leaves this
+# key out of the tool targets, so no tool may target these services.
+deployment_services:
+  - 'localhost:4318'
+  - 'xray.*.amazonaws.com'
+  - 'aps-workspaces.*.amazonaws.com'
+  - 'logs.*.amazonaws.com'
+  - '*.rds.amazonaws.com'
+  - 'cognito-idp.*.amazonaws.com'
