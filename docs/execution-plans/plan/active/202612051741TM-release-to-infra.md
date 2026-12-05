@@ -120,9 +120,9 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
 - [x] **9. Docs** (requirement 31) and five tracker rows: WAF rate limiting, FS-001 output
   and the SBX-001 sandbox in a deployed agent, `/run_live` not served, and TLS to the
   session store without certificate checks. Commit.
-- [ ] **10. Checks.** ruff, mypy, vulture, and the unit and governance tests pass (verifier);
+- [x] **10. Checks.** ruff, mypy, vulture, and the unit and governance tests pass (verifier);
   paste the output under Proof.
-- [ ] **11. Write the `## Next session` section and commit it, before the proposal.**
+- [x] **11. Write the `## Next session` section and commit it, before the proposal.**
   Applying the proposal changes the governance hash and blocks this session (GOV-006), so
   the handover goes first: where the work stands, exactly what the owner applies and how,
   and the new session's first steps.
@@ -136,6 +136,80 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   until it reports nothing. Commit, then hand over and stop.
 - [ ] **13. Next session**, after the owner applies the proposal: as `## Next session` says.
 - [ ] Move this plan to `completed/`.
+
+## Next session
+
+Written on 2026-12-05, under governance `9c99874943468e8e866131985c3c80a664702b7c`, and
+committed before the proposal (GOV-006).
+
+### Where the work stands
+
+Steps 1 to 11 are done and committed on `governance/release-to-infra`. All checks pass
+(Proof). Step 12 adds `proposals/202612051741TM/` in the next commit, and this session
+stops there. Nothing is pushed.
+
+Built and tested, and none of it is used by local runs: the sealed-hash check in
+`app/governance.py`, `app/serve.py`, `scripts/release.py`, the `Dockerfile` and
+`deploy/deployment.yaml` (placeholders only). Until the proposal is applied, release
+refuses every endpoint, because `deployment_services` doesn't exist yet.
+
+### What the owner applies
+
+`proposals/202612051741TM/` holds two files, each the current file plus additions:
+
+- `governance/allowlists/services.yaml`: a `deployment_services` key with host patterns
+  for the ADOT sidecar (`localhost:4318`), X-Ray, Amazon Managed Prometheus, CloudWatch
+  Logs, RDS and Cognito.
+- `governance/rules.yaml`: four `planned` controls, one each on GOV-005 and EVID-001 and
+  two on DATA-001, matching the ledger rows added in step 8. No status changes and no
+  other edits.
+
+On `governance/release-to-infra`:
+
+```bash
+.venv/bin/python scripts/check_activation.py proposals/202612051741TM/governance/rules.yaml
+cp -R proposals/202612051741TM/. . && rm -rf proposals/202612051741TM
+git add -A && git commit -m "Apply proposal 202612051741TM" \
+  -m "Governance: $(git rev-parse HEAD:governance)
+Plan: 202612051741TM"
+```
+
+Then run the owner batch (requirement 30). Docker is blocked in the session sandbox. The
+manifest contract isn't tagged yet, so release can't run end to end; build the image
+directly, as release would:
+
+```bash
+git archive HEAD | docker buildx build --platform linux/arm64 --load \
+  --build-arg GOVERNANCE_SHA=$(git rev-parse HEAD:governance) --tag agents/check:local -
+docker run --rm --read-only --tmpfs /tmp -p 8080:8080 \
+  -e OIDC_ISSUER=https://accounts.google.com -e OIDC_AUDIENCE=agents \
+  -e SESSION_STORE_URL='postgresql+asyncpg://u:p@db.invalid/s?ssl=require' agents/check:local
+curl -s localhost:8080/health                               # 200, with the governance hash
+curl -si localhost:8080/apps/app/users/u/sessions | head -1  # 401
+printf 'FROM agents/check:local\nUSER root\nRUN echo "# changed" >> governance/rules.yaml\nUSER agent\n' |
+  docker build --tag agents/check:tampered -
+docker run --rm --read-only --tmpfs /tmp agents/check:tampered  # refuses: "not the sealed"
+```
+
+Any public OIDC issuer works for the smoke run, because startup only reads its discovery
+document. If startup fails on the database, point `SESSION_STORE_URL` at a reachable
+Postgres with TLS. Where a check passes, write `Confirmed by the owner, <date>: …` in the
+two ledger rows whose owner check names it. After the first real deployment, check that
+traces reach X-Ray through the sidecar on 4318.
+
+### The new session's first steps
+
+1. Start a new session; the hook reports the new governance hash. Read this plan.
+2. Run the checks: `echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`.
+   They now read the real `deployment_services` key (`test_observability.py`,
+   `test_rules.py`, and every test that copies `governance/`).
+3. Confirm the plugin keeps `deployment_services` out of tool targets with the real file:
+   `.venv/bin/python -c "from app.agent import app; print(app.plugins[0].services)"`
+   lists only `api.anthropic.com` and the local stack.
+4. Run `.venv/bin/python -m scripts.release` and confirm it refuses on the template's
+   placeholders.
+5. Record the results under Proof, tick step 13, move this plan to `completed/`, and
+   commit with the new `Governance:` trailer.
 
 ## Risks
 
@@ -199,6 +273,15 @@ Step 7: all checks clean; `.venv/bin/pytest -q` gave 635 passed, 1 deselected.
 adds the seal from the build argument, and shows `governance_hash` accepts it: the path
 from `git archive` to the image's GOV-005 check holds end to end. Making the endpoint
 check always pass failed 4 tests.
+
+Step 10, at `551d0d4`, with the command CI runs:
+`echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh` gave
+exit code 0 and no output, so ruff, ruff format, vulture, mypy and the unit and governance
+tests passed. Auto mode refused the free scripted session
+(`.venv/bin/python -m scripts.local_session "Roll a 6-sided die."`, scripted unless
+`--real`), so it's listed under Owner actions.
+`test_serve.py::test_a_streamed_run_for_the_caller_completes` runs the same agent tree
+through ADK's loader with the scripted model.
 
 ## Decisions
 
@@ -297,6 +380,8 @@ check always pass failed 4 tests.
   `core.hooksPath` to `.githooks` (GOV-004).
 - Review and apply `proposals/202612051741TM/` as `## Next session` describes. The commit
   that applies it also deletes `proposals/202612051741TM/`.
-- Run the owner batch (requirement 30).
+- Run the owner batch (requirement 30), as `## Next session` describes.
+- Run the free scripted session auto mode refused:
+  `.venv/bin/python -m scripts.local_session "Roll a 6-sided die."`.
 - Push and open the pull request. Later, push the image and open the infra pull request with
   `dist/<name>.yaml`.
