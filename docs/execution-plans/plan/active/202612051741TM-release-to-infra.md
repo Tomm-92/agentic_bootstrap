@@ -108,7 +108,7 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
 - [x] **7. Release tooling**: `scripts/release.py`, `Dockerfile`, `.dockerignore` (if the
   archive context needs it), `deploy/deployment.yaml`, `.gitignore`, and
   `tests/unittests/test_release.py`. Commit.
-- [ ] **8. Ledger rows** in `docs/records/governance_activation.md` for the four controls,
+- [x] **8. Ledger rows** in `docs/records/governance_activation.md` for the four controls,
   with their `by` text exactly as in the proposal:
   - GOV-005, `sealed governance hash checked against the image's governance/ tree at startup and every run`, `{type: D, at: runtime}`
   - DATA-001, `scripts/release.py refuses deployment endpoints outside deployment_services`, `{type: D, at: release}`
