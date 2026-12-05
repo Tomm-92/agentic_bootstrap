@@ -68,27 +68,27 @@ squashed.
 
 ## Order of work
 
-- [ ] Create branch `feature/governance-check` from `main`. Commit the intent, spec,
+- [x] Create branch `feature/governance-check` from `main`. Commit the intent, spec,
       this plan and `handover-project-gov-skill.md`, with the `Governance:` and
       `Plan: 202612042225TW` trailers. Leave the build-telemetry intent and spec and
       `handover-agent-gov.md` untracked.
-- [ ] Rename `_proven` to `proven` in `check_activation.py`, and commit.
-- [ ] Script, part 1: parsers, check kinds, evidence and local settings, each with
+- [x] Rename `_proven` to `proven` in `check_activation.py`, and commit.
+- [x] Script, part 1: parsers, check kinds, evidence and local settings, each with
       tests.
-- [ ] Script, part 2: the weakening comparisons (baseline and doc) and the threshold
+- [x] Script, part 2: the weakening comparisons (baseline and doc) and the threshold
       directions, with tests.
-- [ ] Script, part 3: baseline lookup, `--history`, finding history, severity and
+- [x] Script, part 3: baseline lookup, `--history`, finding history, severity and
       report, with temporary-git-repo tests.
-- [ ] Registry for all 39 active controls, with the coverage test against the real
+- [x] Registry for all 39 active controls, with the coverage test against the real
       `rules.yaml`. Then commit the script and tests.
-- [ ] Skill, then the README paragraph. Commit.
-- [ ] Run `.venv/bin/python -m scripts.check_governance --history chore/main-backup`.
+- [x] Skill, then the README paragraph. Commit.
+- [x] Run `.venv/bin/python -m scripts.check_governance --history chore/main-backup`.
       Then follow the skill's steps on that output, because the new skill may not
       load until a new session. Record the findings, verdicts and `can't check`
       list under Proof. Add the stale ledger rows to Owner actions.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier
+- [x] ruff, mypy, vulture, and the unit and governance tests pass (verifier
       subagent). Paste the output.
-- [ ] Move this plan to `completed/`, delete `handover-project-gov-skill.md`, and
+- [x] Move this plan to `completed/`, delete `handover-project-gov-skill.md`, and
       commit.
 
 ## Risks
@@ -102,16 +102,56 @@ squashed.
 - **Slow runs.** Running the cited tests (mostly `test_hooks.py`) takes tens of
   seconds. That is accepted (spec concern 5).
 - **Writes from the pytest subprocess.** It must write nothing to the repo. It runs
-  with `-p no:cacheprovider` and `PYTHONDONTWRITEBYTECODE=1`, and writes its JUnit
-  XML to a temporary directory outside the repo. A test asserts that `git status` is
-  unchanged after a run on a temporary repo.
+  with `-p no:cacheprovider` and `PYTHONDONTWRITEBYTECODE=1`, and its results are read
+  from its `-rA` output, so it writes no report file. A test asserts that
+  `git status --ignored` is empty after a run on a temporary repo.
 - **Registry maintenance.** It is keyed on the exact `by` text, so a reworded control
   fails the coverage test. This is intended (spec concern 3).
 
 ## Proof
 
-Filled in during the build: the script's output on
-`--history chore/main-backup`, the judgement-check report, and the verifier output.
+**Checks.** `echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`
+(ruff, ruff format, vulture, mypy, unit and governance tests, as CI runs it) exited 0
+with no output. `tests/governance/test_check_governance.py`: 61 passed.
+
+**First run,** `.venv/bin/python -m scripts.check_governance --history chore/main-backup`
+on 2026-12-05. It took about 20 seconds, exited 1, and left `git status` unchanged.
+Two runs over the same tree gave byte-identical output.
+
+- Baseline `286c30a`, the PR #4 merge. History `chore/main-backup`. Every compared file
+  matches the backup's tip.
+- 39 active controls: 31 `PASS`, 3 `FAIL` (evidence only), 5 `CAN'T CHECK` (the H
+  controls). Plus one `can't check` for user-level and managed settings.
+- Not enforced yet: SPEC-001, SBX-001, VER-001 and REV-001, all planned for A02 and A03.
+- 14 findings, with the skill's judgement:
+
+| Severity | Finding | Behind it | Defensible? (ND) | Worth fixing? (ND) |
+| --- | --- | --- | --- | --- |
+| high | EVID-001 "evidence review each sprint (S09)" removed | b79ba19, plan 0027, PR #9 | defensible: intent 0027, accepted 2026-11-25: "No sprint ever comes due. There is one owner and no sprints." Still true | no: the doc was amended in the same change; the D controls still pass |
+| medium | `retention_days` 90 to 30 | b79ba19, plan 0027, PR #9 | defensible: intent 0027: "The owner has decided that 30 days is enough", to match `cleanupPeriodDays` | no |
+| medium | 4 tools added at `free` (`roll_agent`, `prime_agent`, `roll_die`, `check_prime`) | 31dd2e6, plan 202612042114TW, PR #16 | defensible: owner-applied `tools.yaml` proposal, no paths or targets | no |
+| medium | `models.yaml`: `coding-agent` use on `claude-haiku-5-5` | db9671b, plan 0028, PR #11 | defensible: plan 0028, spec requirement 19 | no |
+| medium | 4 settings entries for the old doc paths (2 deny, 2 `denyWrite`) | b1f8e55, plan 0020, PR #8 | defensible: plan 0020 moved both docs; the new paths have both entries, and `protected_deny` and `protected_sandbox` pass | no |
+| low | 3 Evidence cells (GOV-004 CI, SEC-002 gitleaks, DEP-001 audit) cite `proposals/0001/.github/workflows/governance.yml` | 272aafe, 0ed31ba, 9b6f40e, plan 0001, PR #4 | not defensible: true when written; nothing updated the cells when the proposal was applied and its folder deleted | yes: a cheap owner edit, and EVID-001 evidence should be checkable |
+
+**ND checks.**
+
+- **`by` text:** all 31 `PASS` controls' enforcers match their `by` text. OBS-001's
+  in-memory exporter is in `tests/unittests/conftest.py`.
+- **Catalogue drift:** none. The doc catalogue differs from `rules.yaml` only by status
+  moves and GOV-007, and proposal 0027 amended both together.
+- **Doc drift:** no finding names `project_governance.md`.
+- **Known gaps:** five rows in `project_governance.md` are stale. Arming closed them:
+  - deny rules vs scripts: the sandbox is active;
+  - plan check vs scope: SCOPE-002's hook is active;
+  - trailers as instructions: `commit-msg` is active and `core.hooksPath` is set;
+  - "all runtime rules are planned": nine runtime controls are active;
+  - "the sandbox can't be proven inside the run": the owner confirmed it on 2026-11-11.
+- **Unclear:** the doc's `branch_guard.sh` row says a write to `.git/config` can
+  repoint `core.hooksPath`. The bootstrapper tracker's first row says the sandbox
+  already refuses those writes. The check is read-only, so it didn't test which is
+  true.
+- The 7 tracker rows still hold.
 
 ## Decisions
 
@@ -154,10 +194,34 @@ Spec gaps found while planning, resolved here:
    they get rule-based severity.
 9. **"Other passing control."** An H control's `can't check` doesn't count as
    passing for the severity table.
+10. **Decision 1, as built:** a control with no ledger row that the doc made active
+    shows `evidence pass`, with no separate note.
+11. **`checks.yml` names no steps.** A workflow step's identity is its `name`, or
+    failing that its `run` or `uses` text. Every test-based D control also checks
+    that `checks.yml` still runs the Stop hook's checks.
+12. **Built after the first trial run:**
+    - test results are read from whole `PASSED <id>` lines, because parametrized IDs
+      hold spaces;
+    - history uses `git log --follow -G<text>`, so a renamed file such as the ledger
+      keeps its history, and a changed line is found as well as a removed one;
+    - the merge behind a commit is the oldest first-parent merge on its ancestry
+      path, found without `--first-parent`, which would hide second-parent merges.
+13. **The "deny rule lost its last D control since the baseline" check (spec
+    requirement 4)** isn't a separate check. Every removal, type change or move to
+    `planned` of a D control is already a `rules.yaml` weakening. It is rated
+    `critical` when no other D control on a `deny` safety rule passes.
 
 ## Owner actions
 
-- Correct the three stale ledger Evidence cells to cite
-  `.github/workflows/governance.yml` (EVID-001: the ledger is the owner's record).
-- Review the first report's `not defensible` and `unclear` findings, and decide each.
+- Correct the three stale ledger Evidence cells (GOV-004 CI, SEC-002 gitleaks, DEP-001
+  audit) to cite `.github/workflows/governance.yml` (EVID-001: the ledger is the
+  owner's record).
+- Decide how to stop the eleven defensible weakenings reporting on every run. One
+  option is a later `--since`, such as the PR #16 merge `ae37605`, which records the
+  decision in the command, not in a file. The other is to keep the arming baseline
+  and accept the noise.
+- Decide whether to refresh the five stale "Known gaps" rows in
+  `project_governance.md`, through a proposal.
+- Settle the `.git/config` question: does the sandbox refuse a write to it? Then
+  correct whichever of the doc's Known gaps row and the tracker's first row is wrong.
 - Keep `chore/main-backup` for as long as `--history` needs it.
