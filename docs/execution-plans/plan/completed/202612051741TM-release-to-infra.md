@@ -134,8 +134,8 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   controls). Run
   `.venv/bin/python scripts/check_activation.py proposals/202612051741TM/governance/rules.yaml`
   until it reports nothing. Commit, then hand over and stop.
-- [ ] **13. Next session**, after the owner applies the proposal: as `## Next session` says.
-- [ ] Move this plan to `completed/`.
+- [x] **13. Next session**, after the owner applies the proposal: as `## Next session` says.
+- [x] Move this plan to `completed/`.
 
 ## Next session
 
@@ -279,7 +279,7 @@ adds the seal from the build argument, and shows `governance_hash` accepts it: t
 from `git archive` to the image's GOV-005 check holds end to end. Making the endpoint
 check always pass failed 4 tests.
 
-Step 10, at `551d0d4`, with the command CI runs:
+Step 10, at `73399df`, with the command CI runs:
 `echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh` gave
 exit code 0 and no output, so ruff, ruff format, vulture, mypy and the unit and governance
 tests passed. Auto mode refused the free scripted session
@@ -296,6 +296,21 @@ copy with the proposal applied, `GovernancePlugin`'s tool targets were unchanged
 (`api.anthropic.com` and the three local exporters). `check_deployment` accepted a Cognito
 issuer and an RDS host, and refused `login.evil.example.com` and
 `cognito-idp.eu-west-2.amazonaws.com.evil.example.com`.
+
+Step 13, on 2026-12-05, in a new session under governance
+`7cb0f7021b5904a2ae77192e1a06a21527454f6c` (proposal applied in `718df9c`):
+
+- The checks hook gave exit code 0 and no output. Run one by one: ruff "All checks
+  passed!", ruff format "35 files already formatted", vulture clean, mypy "Success: no
+  issues found in 35 source files", pytest "635 passed, 1 deselected".
+- `GovernancePlugin`'s tool targets with the real `deployment_services` key:
+  `{'api.anthropic.com', 'tempo:4317', 'http://prometheus:9090/api/v1/otlp',
+  'http://loki:3100/otlp'}`. No deployment host is a tool target.
+- `.venv/bin/python -m scripts.release` exited 1 with
+  `release: deploy/deployment.yaml still holds a <placeholder>`.
+- The owner reported that the owner batch passed: `/health` returned 200 with the hash, an
+  unauthenticated sessions request returned 401, and the tampered image refused to start.
+  The two ledger rows that name it now say `Confirmed by the owner, 2026-12-05`.
 
 ## Decisions
 
@@ -397,9 +412,8 @@ issuer and an RDS host, and refused `login.evil.example.com` and
 
 - Done: created `.venv`, installed the two new packages, and set
   `core.hooksPath` to `.githooks` (GOV-004).
-- Review and apply `proposals/202612051741TM/` as `## Next session` describes. The commit
-  that applies it also deletes `proposals/202612051741TM/`.
-- Run the owner batch (requirement 30), as `## Next session` describes.
+- Done: applied `proposals/202612051741TM/` in `718df9c`.
+- Done: ran the owner batch (requirement 30), 2026-12-05.
 - Run the free scripted session auto mode refused:
   `.venv/bin/python -m scripts.local_session "Roll a 6-sided die."`.
 - Push and open the pull request. Later, push the image and open the infra pull request with
