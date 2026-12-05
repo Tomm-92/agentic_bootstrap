@@ -100,7 +100,14 @@ never push.
 4. **Is per-caller rate limiting in scope?** COST-001 limits tokens per session, not the
    number of sessions. Recommendation: out of scope here. Add a row to the bootstrapper
    tracker for an AWS WAF rate rule on the client ALB.
-5. **Does personal data going to Anthropic's API need sign-off?** Clients approved for
+5. **How is the audience checked for Cognito?** Cognito access tokens, including the
+   client-credentials tokens that machine callers get, have no `aud` claim. The audience
+   is the resource server, which appears in `scope` as `<identifier>/invoke`. infra's
+   optional pool sets `OIDC_AUDIENCE` to that identifier (`agents`). Recommendation: accept
+   a token when `aud` contains `OIDC_AUDIENCE`, or, only when the token has no `aud`, when
+   `scope` contains `<OIDC_AUDIENCE>/invoke`. Test both forms, and test that a token with
+   the wrong `aud` is rejected even if the scope matches.
+6. **Does personal data going to Anthropic's API need sign-off?** Clients approved for
    `personal` data would have prompts processed outside AWS. Recommendation: record it in
    `docs/records/security.md` for the owner's data-processing sign-off before the first
    personal-data client goes live.
