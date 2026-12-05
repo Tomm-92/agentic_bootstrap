@@ -104,7 +104,7 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   `Plan: 202612051741TM` trailers.
 - [x] **5. Sealed hash and the services split** in `app/governance.py`, with tests. Commit.
   This lands before the proposal, so `deployment_services` is never merged into tool targets.
-- [ ] **6. `app/serve.py`** and `tests/unittests/test_serve.py`. Commit.
+- [x] **6. `app/serve.py`** and `tests/unittests/test_serve.py`. Commit.
 - [ ] **7. Release tooling**: `scripts/release.py`, `Dockerfile`, `.dockerignore` (if the
   archive context needs it), `deploy/deployment.yaml`, `.gitignore`, and
   `tests/unittests/test_release.py`. Commit.
@@ -149,6 +149,12 @@ Work happens on `governance/release-to-infra` (GOV-007), under governance
   proves the exclusion.
 - **Ledger and proposal `by` text drift.** `check_activation.py` refuses a planned control
   with no ledger row, so step 12 catches it.
+- **Open: the OTLP port (requirement 25).** The spec says the ADOT sidecar on
+  `localhost:4317`, which is OTLP's gRPC port. ADK 2.14.0 exports only over OTLP/HTTP
+  (`telemetry/setup.py` uses `opentelemetry-exporter-otlp-proto-http`; no gRPC exporter is
+  installed), whose standard port is 4318. Either the Dockerfile and `deployment_services`
+  use `localhost:4318`, or a gRPC exporter is added as a new dependency (DEP-001). Asked
+  the owner before step 7 sets it.
 - **Release can't complete end to end** until infra tags the manifest contract (spec Concern
   1). The unit tests and the owner batch are the proof until then.
 
@@ -183,6 +189,12 @@ Step 2, from the installed `google-adk==2.14.0` (`fastapi==0.162.2`, `uvicorn==0
   WS      /run_live (user_id and session_id as query parameters)
   ```
 
+Steps 5 and 6: ruff, ruff format, vulture and mypy clean; `.venv/bin/pytest -q` gave
+616 passed, 1 deselected. To show the new tests can fail, `app/serve.py` was broken three
+ways from a backup copy, then restored. Using the Cognito scope even when `aud` is present
+failed 18 tests. Dropping the path's `user_id` check failed 2. A body replay that never
+hands back to the server's `receive` failed the streamed `/run_sse` test.
+
 ## Decisions
 
 - `.venv` is created before anything else, because the edit gate runs `.venv/bin/python`
@@ -202,8 +214,36 @@ Step 2, from the installed `google-adk==2.14.0` (`fastapi==0.162.2`, `uvicorn==0
   that keeps the token out of URLs (requirement 23).
 - `PATCH` on a session (state update), `/rewind`, the artifact routes and `/memory` are left
   out: the spec allows only creating, listing and reading sessions.
-- TLS to Postgres goes through `session_db_kwargs` (asyncpg `connect_args`), confirmed in
-  step 6 against asyncpg's installed source.
+- TLS to Postgres is required in the URL itself: `SESSION_STORE_URL` must carry
+  `ssl=require`, `verify-ca` or `verify-full`, or `app/serve.py` refuses to start. This
+  replaces the earlier idea of passing `connect_args` through `session_db_kwargs`, which
+  would break the SQLite store the tests use. A `postgresql+asyncpg` URL isn't a registered
+  ADK scheme, so ADK falls back to `DatabaseSessionService` (`cli/utils/service_factory.py`),
+  and a `sqlite+aiosqlite` URL takes the same path, so the tests run the same class.
+  `require` encrypts without checking the server's certificate; `verify-full` against RDS
+  needs Amazon's RDS CA bundle in the image. Tracker row in step 9.
+- `app/serve.py` reads `OIDC_ISSUER`, `OIDC_AUDIENCE`, `SESSION_STORE_URL`,
+  `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` and `ALLOW_ORIGINS` (comma-separated) from the
+  environment. `allow_origins` can't come from `deploy/deployment.yaml` at runtime, because
+  requirement 4 keeps `deploy/` out of the image. Release copies it into the manifest, and
+  infra sets the variable. Both release (step 7) and `build_app` refuse a wildcard: `*` in
+  an entry, or ADK's `regex:` prefix. `OIDC_ISSUER` must be https.
+- `/health` recomputes the governance hash on each call, and returns 503 when governance is
+  unusable. Every run would be refused then, so ECS should replace the task. ADK reads
+  `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` in `telemetry/context.py`, and it defaults to on.
+- `/run_live` is refused by closing the WebSocket with code 1008 before it's accepted.
+- The middleware is a plain ASGI class, so `/run_sse` streams through it. It reads a run's
+  body once to check `user_id` and `userId` (ADK's request models accept both), then replays
+  it, handing later `receive` calls back to the server so a client disconnect still
+  arrives.
+- `test_serve.py` stubs `urllib.request.urlopen` for OIDC discovery and
+  `PyJWKClient.fetch_data` for the key set. PyJWT 2.15 builds its own `urllib` opener, so
+  stubbing `urlopen` doesn't cover it; past `fetch_data`, key selection and every check
+  run for real. Tokens with time-based claims are built inside each test: one built at
+  collection time expired out of the leeway during the full run.
+- `test_adk_registers_the_pinned_routes` takes the `telemetry` fixture first. Otherwise
+  `get_fast_api_app` installs ADK's own global OTel providers, and the in-memory ones that
+  `test_telemetry.py` relies on are never used.
 - `jsonschema` is already pinned at 4.26.0 as a transitive dependency; the plan makes it a
   direct, ranged dependency in `requirements-dev.txt` and keeps that pin.
 - Step 3 pins: `asyncpg>=0.32,<0.33` (0.x, so a minor release may break; locked 0.32.0),
