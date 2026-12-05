@@ -1,8 +1,8 @@
 # Intent 202612051741TM: release-to-infra
 
 Author: Claude Code, for ThomasMarsh
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Tom M, 2026-12-05
 
 <!-- Copy to docs/execution-plans/intent/<ID>-<name>.md. Only the owner sets Status: accepted.
 Acceptance starts the spec. -->
