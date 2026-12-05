@@ -19,7 +19,7 @@ def read_ledger(text: str) -> Ledger:
   return {(row[0], row[1]): (row[4], row[5]) for row in rows[2:]}
 
 
-def _proven(rule_id: str, control: dict[str, str], ledger: Ledger) -> str | None:
+def proven(rule_id: str, control: dict[str, str], ledger: Ledger) -> str | None:
   row = ledger.get((rule_id, control['by']))
   if row is None:
     return f'{rule_id}: "{control["by"]}" is active with no ledger row'
@@ -47,7 +47,7 @@ def _compare_rule(old: Rule, new: Rule, ledger: Ledger) -> list[str]:
     elif after['status'] != 'active':
       found.append(f'{rule_id}: "{before["by"]}" moved from active to {after["status"]}')
     else:
-      found.append(_proven(rule_id, after, ledger))
+      found.append(proven(rule_id, after, ledger))
   return [problem for problem in found if problem]
 
 
@@ -55,7 +55,7 @@ def _check_new_rule(rule: Rule, ledger: Ledger) -> list[str]:
   if not any(row_rule == rule['id'] for row_rule, _ in ledger):
     return [f'{rule["id"]}: a new rule needs a ledger row']
   active = [c for c in rule['controls'] if c['status'] == 'active']
-  return [p for c in active if (p := _proven(rule['id'], c, ledger))]
+  return [p for c in active if (p := proven(rule['id'], c, ledger))]
 
 
 def problems(current: list[Rule], proposed: list[Rule], ledger: Ledger) -> list[str]:
@@ -86,7 +86,7 @@ def activations(current: list[Rule], proposed: list[Rule], ledger: Ledger) -> li
     for control in rule['controls']:
       before = was.get((rule['id'], control['by']))
       if control['status'] == 'active' and before != 'active':
-        found.append(_proven(rule['id'], control, ledger))
+        found.append(proven(rule['id'], control, ledger))
       elif control['status'] == 'planned' and before == 'active':
         found.append(f'{rule["id"]}: "{control["by"]}" moved from active to planned')
   return [problem for problem in found if problem]
