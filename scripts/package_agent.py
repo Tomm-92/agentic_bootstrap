@@ -103,27 +103,28 @@ def main(client: str) -> str:
     skipped = run_conftest(contract, client, out)
   image = f'agents/{manifest["image"]}:{tag}'
   # git archive holds only committed files, so .env, untracked files and .git stay out.
-  archive = subprocess.Popen(['git', 'archive', 'HEAD'], stdout=subprocess.PIPE)  # noqa: S607 - from PATH
-  subprocess.run(  # noqa: S603 - fixed command
-    [  # noqa: S607 - from PATH
-      'docker',
-      'buildx',
-      'build',
-      '--platform',
-      'linux/arm64',
-      '--build-arg',
-      f'GOVERNANCE_SHA={_run("git", "rev-parse", "HEAD:governance")}',
-      '--build-arg',
-      f'PORT={manifest["port"]}',
-      '-t',
-      image,
-      '--load',
-      '-',
-    ],
-    stdin=archive.stdout,
-    check=True,
-  )
-  if archive.wait():
+  # Closes the pipe and waits for git even when the docker build fails.
+  with subprocess.Popen(['git', 'archive', 'HEAD'], stdout=subprocess.PIPE) as archive:  # noqa: S607 - from PATH
+    subprocess.run(  # noqa: S603 - fixed command
+      [  # noqa: S607 - from PATH
+        'docker',
+        'buildx',
+        'build',
+        '--platform',
+        'linux/arm64',
+        '--build-arg',
+        f'GOVERNANCE_SHA={_run("git", "rev-parse", "HEAD:governance")}',
+        '--build-arg',
+        f'PORT={manifest["port"]}',
+        '-t',
+        image,
+        '--load',
+        '-',
+      ],
+      stdin=archive.stdout,
+      check=True,
+    )
+  if archive.returncode:
     raise ContractError('git archive HEAD failed')
   return f'IMAGE={manifest["image"]}\nTAG={tag}\nMANIFEST={out}\n{skipped}'.rstrip()
 
