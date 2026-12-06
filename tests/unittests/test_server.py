@@ -1,6 +1,8 @@
 """The deployed HTTP entry point: health, OIDC bearer auth, sessions bound to the token's sub."""
 
+import re
 import time
+from pathlib import Path
 
 import pytest
 from conftest import say
@@ -9,6 +11,8 @@ from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
 from joserfc import jwt
 from joserfc.jwk import KeySet, RSAKey
+from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 
 from app import agent, server
 
@@ -160,3 +164,14 @@ def test_database_url_quotes_credentials():
 def test_database_url_needs_every_pg_variable():
   with pytest.raises(KeyError, match='PGPASSWORD'):
     server.database_url({'PGUSER': 'u', 'PGHOST': 'h', 'PGPORT': '1', 'PGDATABASE': 'd'})
+
+
+def test_image_exports_otlp_to_the_sidecars_http_port(monkeypatch):
+  # ADK's exporters speak OTLP/HTTP: the sidecar takes that on 4318, not agent-service's 4317.
+  dockerfile = (Path(__file__).parents[2] / 'Dockerfile').read_text()
+  endpoints = dict(re.findall(r'(OTEL_EXPORTER_OTLP_\w+_ENDPOINT)=(\S+)', dockerfile))
+  monkeypatch.setenv('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://localhost:4317')
+  for name, value in endpoints.items():
+    monkeypatch.setenv(name, value)
+  assert OTLPSpanExporter()._endpoint == 'http://localhost:4318/v1/traces'
+  assert OTLPMetricExporter()._endpoint == 'http://localhost:4318/v1/metrics'
