@@ -110,7 +110,7 @@ def test_health_check_must_be_the_served_path():
 
 
 def test_conftest_is_skipped_when_not_installed(monkeypatch, tmp_path):
-  monkeypatch.setattr(package_agent.shutil, 'which', lambda _: None)
+  monkeypatch.setattr('shutil.which', lambda _: None)
   assert 'not installed' in run_conftest(tmp_path, 'acme', tmp_path / 'm.yaml')
 
 

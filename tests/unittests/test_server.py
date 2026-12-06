@@ -4,6 +4,7 @@ import re
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 from conftest import say
 from fastapi.testclient import TestClient
@@ -118,7 +119,7 @@ def test_bad_signature_does_not_refetch(client, fetched):
 
 def test_unreachable_issuer_is_503(client, monkeypatch):
   async def down(url):
-    raise server.httpx.ConnectError(url)
+    raise httpx.ConnectError(url)
 
   monkeypatch.setattr(server, 'fetch_json', down)
   assert client.post('/sessions', headers=auth(token())).status_code == 503
