@@ -1,8 +1,8 @@
 # Intent 202612061123TM: agent-deployment
 
-Author: Thomas Marsh (drafted by Claude Code)
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Author: Thomas Marsh
+Status: accepted
+Accepted by: Thomas M, 2026-12-06
 
 <!-- Copy to docs/execution-plans/intent/<ID>-<name>.md. Only the owner sets Status: accepted.
 Acceptance starts the spec. -->
