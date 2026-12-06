@@ -9,7 +9,8 @@
 pattern='^(feature|governance|fix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$'
 # AGENTS.md's protected paths. tests/governance/test_hooks.py keeps this list in line.
 protected=(governance docs/bootstrap-implementation/project_governance.md
-  docs/bootstrap-implementation/agent_governance.md .claude/settings.json
+  docs/bootstrap-implementation/agent_governance.md docs/bootstrap-implementation/agent_deployment.md
+  .claude/settings.json
   .claude/settings.local.json .claude/hooks .github .githooks AGENTS.md CLAUDE.md
   app/AGENTS.md app/CLAUDE.md ruff.toml pytest.ini mypy.ini)
 problems=0
