@@ -1,5 +1,6 @@
 """The deployed HTTP entry point: health, OIDC bearer auth, sessions bound to the token's sub."""
 
+import os
 import re
 import time
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 from conftest import say
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from google.adk.runners import Runner
 from google.adk.sessions.in_memory_session_service import InMemorySessionService
@@ -70,26 +72,15 @@ def test_only_the_three_routes_exist(client, path):
 @pytest.mark.parametrize(
   'headers',
   [
-    {},
-    auth('not-a-jwt'),
-    auth(token(key=OTHER_KEY)),
-    auth(token(iss='https://evil.example.com')),
-    auth(token(exp=int(time.time()) - 10)),
-    auth(token(sub=None)),
-    auth(token(aud='other')),
-    auth(token(aud=None, scope='other/invoke')),
-    {'Authorization': f'Basic {token()}'},
-  ],
-  ids=[
-    'none',
-    'garbage',
-    'bad-signature',
-    'wrong-issuer',
-    'expired',
-    'no-sub',
-    'wrong-aud',
-    'wrong-scope',
-    'not-bearer',
+    pytest.param({}, id='none'),
+    pytest.param(auth('not-a-jwt'), id='garbage'),
+    pytest.param(auth(token(key=OTHER_KEY)), id='bad-signature'),
+    pytest.param(auth(token(iss='https://evil.example.com')), id='wrong-issuer'),
+    pytest.param(auth(token(exp=int(time.time()) - 10)), id='expired'),
+    pytest.param(auth(token(sub=None)), id='no-sub'),
+    pytest.param(auth(token(aud='other')), id='wrong-aud'),
+    pytest.param(auth(token(aud=None, scope='other/invoke')), id='wrong-scope'),
+    pytest.param({'Authorization': f'Basic {token()}'}, id='not-bearer'),
   ],
 )
 def test_bad_token_is_a_bare_401(client, headers):
@@ -105,8 +96,11 @@ def test_audience_or_cognito_scope_is_accepted(client, claims):
   assert client.post('/sessions', headers=auth(token(**claims))).status_code == 200
 
 
-def test_unknown_kid_refetches_the_keys_once(client, fetched):
+def test_unknown_kid_refetches_the_keys_at_most_once_a_minute(client, fetched):
   client.post('/sessions', headers=auth(token()))
+  assert client.post('/sessions', headers=auth(token(kid='rotated'))).status_code == 401
+  assert len(fetched) == 2
+  server.api.state.fetched_at -= server.REFRESH_SECONDS
   assert client.post('/sessions', headers=auth(token(kid='rotated'))).status_code == 401
   assert fetched == [f'{ISSUER}/.well-known/openid-configuration', JWKS_URI] * 2
 
@@ -176,3 +170,16 @@ def test_image_exports_otlp_to_the_sidecars_http_port(monkeypatch):
     monkeypatch.setenv(name, value)
   assert OTLPSpanExporter()._endpoint == 'http://localhost:4318/v1/traces'
   assert OTLPMetricExporter()._endpoint == 'http://localhost:4318/v1/metrics'
+
+
+@pytest.mark.asyncio
+async def test_startup_drops_the_grpc_endpoint_and_reads_the_platform_env(monkeypatch, telemetry):
+  del telemetry  # Providers are already set, so ADK's setup leaves them alone.
+  env = {'OIDC_ISSUER': ISSUER, 'OIDC_AUDIENCE': 'agents', 'PGUSER': 'u', 'PGPASSWORD': 'p'}
+  env |= {'PGHOST': 'db', 'PGPORT': '5432', 'PGDATABASE': 'd'}
+  for name, value in {**env, 'OTEL_EXPORTER_OTLP_ENDPOINT': 'http://localhost:4317'}.items():
+    monkeypatch.setenv(name, value)
+  app = FastAPI()
+  async with server.lifespan(app):
+    assert 'OTEL_EXPORTER_OTLP_ENDPOINT' not in os.environ
+    assert (app.state.issuer, app.state.audience) == (ISSUER, 'agents')
