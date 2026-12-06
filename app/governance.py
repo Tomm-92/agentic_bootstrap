@@ -99,9 +99,11 @@ class GovernancePlugin(BasePlugin):
     self.budget: int = _load(repo, 'thresholds.yaml')['session_token_budget']
     self.output_root = repo / _load(repo, 'profile.yaml')['product_agent']['output_root']
     self.tools: dict[str, dict[str, Any]] = _load(repo, 'tools.yaml')['tools']
+    # deployed_sinks receive data from the deployed agent (DATA-001); they are never tool targets.
     self.services = {
       service
-      for services in _load(repo, 'allowlists/services.yaml').values()
+      for key, services in _load(repo, 'allowlists/services.yaml').items()
+      if key != 'deployed_sinks'
       for service in services
     }
     runtime_rules = [
