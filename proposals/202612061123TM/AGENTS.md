@@ -130,6 +130,7 @@ the code and say why after it: `# noqa: E501 - <why>` or
 app/                    the agent package; its conventions are in app/AGENTS.md
   __init__.py           contains `from . import agent`, which ADK's loader needs
   agent.py              defines `root_agent`
+  server.py             the deployed HTTP entry point: health, OIDC auth, sessions
 output/                 generated output, excluded from lint, format and checks
 tests/                  not a package: no `__init__.py` here or in subfolders
   unittests/            free tests using the fake model; conftest.py holds the fake
@@ -140,10 +141,13 @@ docs/
   execution-plans/      intents, specs, plans, their templates and the handover
   records/              quality score, security sign-off and activation ledger
   diagrams/             governance controls diagram
+  contract-requests/    requests to change the agentic_infra contract, and their template
   bootstrapper_tech_debt_tracker.md  deferred gaps in the bootstrap
   agent_tech_debt_tracker.md         deferred gaps in the agent it builds
 governance/             rules, profile, thresholds, allowlists and tool tiers
 scripts/                local session, activation, scope and chain checks; not a package
 observability/          local telemetry stack
 proposals/              owner-applied changes to protected paths
+deploy/                 the agentic_infra contract pin and the agent's manifest
+Dockerfile              the agent's linux/arm64 image, built by scripts/package_agent.py
 ```
