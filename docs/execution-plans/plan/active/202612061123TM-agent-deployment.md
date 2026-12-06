@@ -1,0 +1,281 @@
+---
+id: '202612061123TM'
+rules: [SCOPE-001, SCOPE-002, GOV-002, GOV-004, GOV-005, GOV-006, GOV-007, DATA-001, DEP-001, SEC-001, SEC-002, EVID-001, COST-001]
+scope_paths:
+  - proposals/202612061123TM/**
+  - app/governance.py
+  - app/server.py
+  - scripts/package_agent.py
+  - tests/unittests/**
+  - tests/governance/test_settings.py
+  - tests/governance/test_package_agent.py
+  - deploy/**
+  - Dockerfile
+  - .gitignore
+  - requirements.txt
+  - requirements-dev.txt
+  - requirements-dev.lock
+  - README.md
+  - ARCHITECTURE.md
+  - docs/bootstrapper_tech_debt_tracker.md
+  - docs/contract-requests/**
+---
+
+# Plan 202612061123TM: agent-deployment
+
+## Goal
+
+Intent: [202612061123TM-agent-deployment](../../intent/202612061123TM-agent-deployment.md)
+Spec: [202612061123TM-agent-deployment](../../spec/202612061123TM-agent-deployment.md)
+
+Add the bootstrap's fifth step, `agent_deployment.md`, through a proposal. Then follow it
+once for the example agent. That produces:
+
+- an arm64 image that runs on agentic_infra's agent-service as it is at
+  `agent-manifest-v1.0.0`;
+- a manifest that validates against that tag's schema and policy.
+
+The schema is fetched only at the pinned tag and checked against the pinned sha256. Every
+step this session can't run (SSH, Docker, the scan, the push) goes into an owner batch.
+Spec requirements are cited as R1 to R27.
+
+## Context
+
+**From the owner, answered in plan mode:**
+
+- client `acme`;
+- name and image `dice-prime`;
+- `OIDC_ISSUER` is a placeholder, `https://cognito-idp.eu-west-2.amazonaws.com/REPLACE-ME`.
+  The owner replaces it in the infra PR. The audience is `agents`;
+- `data_classification: internal`.
+
+At the tag, acme's `client.yaml` declares the `agent-sessions` Postgres database, and its
+data classification is `personal`.
+
+**Versions checked from this session with curl** (pip's TLS fails behind the sandbox proxy):
+
+| Package | Version | Note |
+| --- | --- | --- |
+| `asyncpg` | 0.32.0 | has a cp314 manylinux aarch64 wheel |
+| `fqdn` | 1.6.0 | |
+| `python:3.14.10-slim` | | the same patch as the venv |
+| trivy | 0.77.0 | |
+| conftest | 0.71.1 | |
+
+## Files that change
+
+**Code and tests (live):**
+
+- `app/governance.py`, for R12 and R17:
+  - `governance_hash` reads `governance.sha` when `repo/.git` doesn't exist;
+  - the plugin's target set leaves out `deployed_sinks`.
+- `app/server.py` (new), for R13 to R16:
+  - FastAPI `api`, with `openapi_url`, `docs_url` and `redoc_url` set to `None`;
+  - `GET /healthz`;
+  - `POST /sessions` and `POST /sessions/{id}/messages`;
+  - bearer checks with `joserfc` (`jwt.decode`, `KeySet.import_key_set` and
+    `JWTClaimsRegistry`, each verified in the installed source first), with the JWKS taken
+    from discovery through `httpx.AsyncClient` and cached;
+  - a lifespan that builds `Runner(app=agent.app, session_service=DatabaseSessionService(
+    database_url(os.environ), connect_args={'ssl': 'require'}))`;
+  - its own `TracerProvider` and `MeterProvider`, with `OTLPSpanExporter()` and
+    `OTLPMetricExporter()`, which read the signal-specific environment variables.
+
+  It reuses the `Runner(app=...)` pattern from `scripts/local_session.py`.
+- `scripts/package_agent.py` (new), for R2 to R9. Its functions:
+  - `load_pin`;
+  - `fetch_contract(pin, dest)`: clone, then check the commit and the sha256;
+  - `validate(manifest, schema)`: `validator_for` and its `FORMAT_CHECKER`; refuses when
+    `'hostname'` isn't in the checkers; reports every error;
+  - `run_conftest`: only when `shutil.which('conftest')` finds it, adding acme's
+    `client.yaml` from the clone as `--data` when it exists;
+  - `image_tag`: `TZ=UTC0 git log -1 --format=%cd --date=format-local:%Y.%m.%d`, plus the
+    short SHA;
+  - `main(client)`: dirty-tree refusal, then `build/<name>.yaml`, then validate, then
+    `git archive HEAD | docker buildx build --platform linux/arm64 ... --load -`.
+
+  Errors exit through `sys.exit(message)`, matching the `scripts/` style. There's no
+  `print`, which T20 bans.
+- `deploy/infra-contract.yaml` (new, R1): repo, tag, commit and sha256.
+- `deploy/manifest.yaml` (new, R18): the values above, with no `image_tag`.
+- `Dockerfile` (new, R10):
+  - `FROM python:3.14.10-slim`;
+  - `ARG GOVERNANCE_SHA`, failing the build with `RUN test -n`;
+  - `ARG PORT`;
+  - installs from `requirements.txt` with `-c requirements-dev.lock`;
+  - copies only `app/` and `governance/`, and writes `governance.sha`;
+  - sets `HOME=/tmp`, `PYTHONDONTWRITEBYTECODE=1` and the two OTLP endpoints at
+    `localhost:4318`;
+  - runs as `USER 10001`, with
+    `CMD uvicorn app.server:api --host 0.0.0.0 --port $PORT`.
+- `.gitignore`: add `build/`.
+- Dependencies (R25):
+  - `requirements.txt` adds `asyncpg>=0.32,<1`, `fastapi>=0.162,<1`, `uvicorn>=0.54,<1`,
+    `joserfc>=1.8,<2` and `httpx>=0.28,<1`;
+  - `requirements-dev.txt` adds `jsonschema>=4.26,<5` and `fqdn>=1.6,<2`;
+  - `requirements-dev.lock` adds `asyncpg==0.32.0` and `fqdn==1.6.0`. Every other package
+    is already pinned.
+- Tests:
+  - `tests/governance/test_settings.py` derives its `PROTECTED` from AGENTS.md's list, with
+    the same parse as `test_hooks.py`. A path ending in `/` becomes `Edit(/x/**)` and the
+    sandbox path `./x`.
+  - `tests/governance/test_package_agent.py` (new) uses a local bare repo, tagged, as the
+    remote, and a small schema written in the test.
+  - `tests/unittests/test_server.py` (new) uses `TestClient` without the lifespan, sets
+    `api.state.runner` to a `Runner` with `FakeLlm` and `InMemorySessionService`, and
+    replaces the discovery and JWKS fetch with keys generated in the test.
+  - `tests/unittests/test_governance_plugin.py` gains tests for the sealed hash and the
+    `deployed_sinks` exclusion. Those use the `governed_repo` fixture's
+    `edit_yaml('allowlists/services.yaml', deployed_sinks=[...])`, never the live file.
+
+**Docs (live):**
+
+- `README.md` (R23): five files, row 5, step 7 "Deploy the agent", and the protected-paths
+  paragraph.
+- `ARCHITECTURE.md`: the GOV-005 and EVID-001 rows name the sealed hash and the server's
+  `DatabaseSessionService`.
+- `docs/bootstrapper_tech_debt_tracker.md` (R24): four rows:
+  - no ECR push role;
+  - no persistent writable storage;
+  - no Docker verify sandbox on Fargate;
+  - TLS to RDS not verified (concern 1).
+- `docs/contract-requests/template.md` (R21), and
+  `docs/contract-requests/202612061123TM-otlp-http-port.md` (R22).
+
+**Proposal `proposals/202612061123TM/`** (R19, R20). Each file is the full new version at its
+own path:
+
+- `docs/bootstrap-implementation/agent_deployment.md`;
+- `.claude/settings.json`, which adds `Edit(/docs/bootstrap-implementation/agent_deployment.md)`
+  and a `denyWrite` entry `./docs/bootstrap-implementation/agent_deployment.md`;
+- `AGENTS.md`, `.githooks/check_branch.sh`, `.github/CODEOWNERS` and
+  `.github/workflows/governance.yml` (line 61), each adding the file to its protected list;
+- `governance/allowlists/services.yaml`, adding `deployed_sinks`: the ADOT sidecar
+  `http://localhost:4318`, the `postgres_rw` session store, and CloudWatch Logs through
+  awslogs.
+
+The proposal holds no Python.
+
+## Order of work
+
+Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM` trailers.
+
+- [ ] 1. Write this plan to `docs/execution-plans/plan/active/202612061123TM-agent-deployment.md`
+      and commit it.
+- [ ] 2. `test_settings.py` derives `PROTECTED` from AGENTS.md. This is a test-only commit;
+      the reason is one source for the protected list, so it passes before and after the
+      proposal.
+- [ ] 3. Dependencies: the requirements files and the lock. Install with
+      `.venv/bin/pip install --cert /etc/ssl/cert.pem -r requirements-dev.lock`. If that
+      fails too, it goes in the owner batch. Tests that need `fqdn` use
+      `pytest.importorskip('fqdn')`, and asyncpg is imported only at runtime, so every test
+      passes either way.
+- [ ] 4. The sealed hash in `governance_hash`, with tests.
+- [ ] 5. The `deployed_sinks` exclusion, with a test.
+- [ ] 6. `app/server.py`, with `test_server.py`. The tests cover:
+      - health without a token;
+      - 401 for no token, a bad signature, the wrong issuer, an expired token, no `sub`,
+        and the wrong audience with no scope;
+      - accepted through either `aud` or `scope`;
+      - `user_id` set to `sub`;
+      - another user's session returns 404;
+      - the token and the database URL never appear in span attributes or session state;
+      - `database_url` quoting, and a missing variable failing startup;
+      - the OTLP endpoints at 4318.
+- [ ] 7. The pin, `package_agent.py`, `.gitignore` and `test_package_agent.py`. The tests
+      cover:
+      - a commit mismatch, a sha256 mismatch and a missing hostname checker, each refused;
+      - every schema error listed;
+      - a format error caught;
+      - the tag format;
+      - a dirty tree refused;
+      - a `health_check` other than `/healthz` refused;
+      - conftest skipped when it isn't on `PATH`.
+- [ ] 8. `Dockerfile` and `deploy/manifest.yaml`.
+- [ ] 9. Docs: README, ARCHITECTURE, the tracker rows, and the contract-request template
+      and first request.
+- [ ] 10. The proposal folder.
+- [ ] 11. Ruff, mypy, vulture, and the unit and governance tests, through the verifier.
+      Then `scripts/check_chain.py origin/main HEAD`, `/adk-review`, `/simplify` and
+      `/code-review low`. Commit the fixes.
+- [ ] 12. Write `## Next session` in this plan (the proposal changes `governance/`), fill in
+      Proof, move the plan to `completed/`, and commit.
+
+## Risks
+
+- **arm64 wheels:** the Docker build may hit an sdist with no arm64 wheel for Python 3.14.
+  It would show in the owner's build log. asyncpg has one; grpcio and the other compiled
+  dependencies must be checked in that run.
+- **joserfc API drift:** each call is verified in `.venv` before use.
+- **Two OTLP-related failures:**
+  - if ADOT's HTTP receiver changes, the image's 4318 endpoints break, and contract
+    request 22 tracks that;
+  - the generic `OTEL_EXPORTER_OTLP_ENDPOINT` still points at 4317. Nothing reads it,
+    because the server builds no logs exporter, and a test asserts that.
+- **Hash timing:** a build from a commit before the proposal is applied seals the old
+  governance hash, so the owner batch runs only after the apply.
+- **The ECR push:** it fails until `agents/dice-prime` exists, so owner action 3a comes
+  before the push (see Owner actions).
+- **The placeholder issuer** passes the schema. If it reaches a deployed manifest, every
+  request gets 401 and nothing else breaks. The infra PR must replace it.
+- **`test_settings.py` parsing AGENTS.md:** a format change to AGENTS.md's list breaks both
+  that test and `test_hooks.py` together, which is visible.
+
+## Proof
+
+To be filled in: the verifier output, the `check_chain.py` output, the review results, and,
+after the owner batch, the build, scan and validation output.
+
+## Decisions
+
+- **The spec's concerns.** The owner accepted the spec without ruling on them, so the
+  recommendations apply:
+  - concern 1: `ssl='require'`, with tracker row 4;
+  - concern 3: the owner batch prints the base image's digest, and a follow-up plan pins
+    it;
+  - concern 5: trivy `0.77.0` (container image) and conftest `0.71.1`, the versions current
+    on 2026-12-06.
+- **`joserfc` instead of Authlib** (spec D4).
+- **`project_governance.md` is unchanged.** It's a record of the build, as plan
+  202612042227TW also decided.
+- **Owner order:** the push is split from the build, because ECR refuses a push to a
+  repository that doesn't exist yet.
+
+## Owner actions
+
+1. **Apply the proposal:**
+
+   ```bash
+   cp -R proposals/202612061123TM/. . && rm -rf proposals/202612061123TM
+   git add -A && git commit -m "Apply proposal 202612061123TM" \
+     -m "Governance: $(git rev-parse HEAD:governance)
+   Plan: 202612061123TM"
+   ```
+
+   Then start a new session, which the governance hash change requires, and rerun the
+   checks.
+2. **Owner batch: fetch the schema, build and scan.** Run it in your terminal, from a clean
+   tree on this branch:
+
+   ```bash
+   .venv/bin/pip install -r requirements-dev.lock     # only if step 3 couldn't install
+   brew install conftest                              # optional; 0.71.1
+   .venv/bin/python scripts/package_agent.py acme     # fetch, validate, build; prints IMAGE and TAG
+   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
+     image --exit-code 1 --severity CRITICAL agents/dice-prime:$TAG
+   docker buildx imagetools inspect python:3.14.10-slim   # record the digest
+   ```
+3. **The infra PR, in order:**
+   1. Add `dice-prime` to `agent_images` in `shared-services/main.tf`, and apply
+      shared-services.
+   2. Push:
+
+      ```bash
+      aws sso login --sso-session yourco && export AWS_PROFILE=shared
+      REG=$(aws sts get-caller-identity --query Account --output text).dkr.ecr.eu-west-2.amazonaws.com
+      aws ecr get-login-password | docker login --username AWS --password-stdin $REG
+      docker tag agents/dice-prime:$TAG $REG/agents/dice-prime:$TAG && docker push $REG/agents/dice-prime:$TAG
+      ```
+
+   3. Add `build/dice-prime.yaml` as `clients/acme/agents/dice-prime.yaml`, with the real
+      `OIDC_ISSUER` and its host in `egress`.
