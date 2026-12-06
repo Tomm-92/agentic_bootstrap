@@ -1,0 +1,7 @@
+# The agentic_infra contract this repo builds against: the only place it is named.
+# scripts/package_agent.py fetches this tag over SSH and refuses a commit or schema that
+# doesn't match. Bump it only in its own plan (docs/bootstrap-implementation/agent_deployment.md).
+repo: git@github.com:TMarshFSR/agentic_infra.git
+tag: agent-manifest-v1.0.0
+commit: fee9687549a322c1ac5d2f16178ccef911878382
+schema_sha256: 4a2c3c70b790952624a07e82360ca057a182c7c89bb6eec8ee08a6f24ffcf65f

@@ -232,6 +232,15 @@ async def test_missing_target_argument_is_denied(repo):
 
 
 @pytest.mark.asyncio
+async def test_deployed_sink_is_never_a_target(repo):
+  sink = 'http://localhost:4318'
+  repo.edit_yaml('allowlists/services.yaml', deployed_sinks=[sink])
+  response, _, _, _ = await _call_once(repo, send, url=sink)
+  assert _is_denied(response, 'TOOL-001')
+  assert ran == []
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize('url', ['https://api.anthropic.com/v1/messages', 'api.anthropic.com'])
 async def test_allowlisted_target_matches_on_hostname_or_exact_string(repo, url):
   response, _, _, _ = await _call_once(repo, send, url=url)

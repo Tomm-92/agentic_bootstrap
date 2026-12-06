@@ -14,26 +14,14 @@ SETTINGS = json.loads(
   Path(os.environ.get('SETTINGS_PATH', PROJECT / '.claude/settings.json')).read_text()
 )
 
+# AGENTS.md's protected paths, parsed as tests/governance/test_hooks.py does. A folder
+# (trailing /) is denied as /<folder>/**; the sandbox entry drops the slash.
+_section = (PROJECT / 'AGENTS.md').read_text().split('## Protected paths')[1].split('\n## ')[0]
 PROTECTED = {
-  'Edit(/governance/**)': './governance',
-  'Edit(/docs/bootstrap-implementation/project_governance.md)': (
-    './docs/bootstrap-implementation/project_governance.md'
-  ),
-  'Edit(/docs/bootstrap-implementation/agent_governance.md)': (
-    './docs/bootstrap-implementation/agent_governance.md'
-  ),
-  'Edit(/.claude/settings.json)': './.claude/settings.json',
-  'Edit(/.claude/settings.local.json)': './.claude/settings.local.json',
-  'Edit(/.claude/hooks/**)': './.claude/hooks',
-  'Edit(/.github/**)': './.github',
-  'Edit(/.githooks/**)': './.githooks',
-  'Edit(/AGENTS.md)': './AGENTS.md',
-  'Edit(/CLAUDE.md)': './CLAUDE.md',
-  'Edit(/app/AGENTS.md)': './app/AGENTS.md',
-  'Edit(/app/CLAUDE.md)': './app/CLAUDE.md',
-  'Edit(/ruff.toml)': './ruff.toml',
-  'Edit(/pytest.ini)': './pytest.ini',
-  'Edit(/mypy.ini)': './mypy.ini',
+  f'Edit(/{path}**)' if path.endswith('/') else f'Edit(/{path})': f'./{path.rstrip("/")}'
+  for line in _section.splitlines()
+  if line.startswith('- ')
+  for path in re.findall(r'`([^`]+)`', line)
 }
 CODE_QUALITY_DENY = [
   'Edit(/.github/workflows/**)',
