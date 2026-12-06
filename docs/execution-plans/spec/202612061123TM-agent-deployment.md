@@ -1,8 +1,8 @@
 # Spec 202612061123TM: agent-deployment
 
 Intent: [202612061123TM-agent-deployment](../intent/202612061123TM-agent-deployment.md)
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Thomas M, 2026-12-06
 
 <!-- Copy to docs/execution-plans/spec/<ID>-<name>.md. Only the owner sets Status: accepted.
 Acceptance starts plan mode. -->
