@@ -160,19 +160,19 @@ The proposal holds no Python.
 
 Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM` trailers.
 
-- [ ] 1. Write this plan to `docs/execution-plans/plan/active/202612061123TM-agent-deployment.md`
+- [x] 1. Write this plan to `docs/execution-plans/plan/active/202612061123TM-agent-deployment.md`
       and commit it.
-- [ ] 2. `test_settings.py` derives `PROTECTED` from AGENTS.md. This is a test-only commit;
+- [x] 2. `test_settings.py` derives `PROTECTED` from AGENTS.md. This is a test-only commit;
       the reason is one source for the protected list, so it passes before and after the
       proposal.
-- [ ] 3. Dependencies: the requirements files and the lock. Install with
+- [x] 3. Dependencies: the requirements files and the lock. Install with
       `.venv/bin/pip install --cert /etc/ssl/cert.pem -r requirements-dev.lock`. If that
       fails too, it goes in the owner batch. Tests that need `fqdn` use
       `pytest.importorskip('fqdn')`, and asyncpg is imported only at runtime, so every test
       passes either way.
-- [ ] 4. The sealed hash in `governance_hash`, with tests.
-- [ ] 5. The `deployed_sinks` exclusion, with a test.
-- [ ] 6. `app/server.py`, with `test_server.py`. The tests cover:
+- [x] 4. The sealed hash in `governance_hash`, with tests.
+- [x] 5. The `deployed_sinks` exclusion, with a test.
+- [x] 6. `app/server.py`, with `test_server.py`. The tests cover:
       - health without a token;
       - 401 for no token, a bad signature, the wrong issuer, an expired token, no `sub`,
         and the wrong audience with no scope;
@@ -182,7 +182,7 @@ Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM
       - the token and the database URL never appear in span attributes or session state;
       - `database_url` quoting, and a missing variable failing startup;
       - the OTLP endpoints at 4318.
-- [ ] 7. The pin, `package_agent.py`, `.gitignore` and `test_package_agent.py`. The tests
+- [x] 7. The pin, `package_agent.py`, `.gitignore` and `test_package_agent.py`. The tests
       cover:
       - a commit mismatch, a sha256 mismatch and a missing hostname checker, each refused;
       - every schema error listed;
@@ -191,14 +191,14 @@ Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM
       - a dirty tree refused;
       - a `health_check` other than `/healthz` refused;
       - conftest skipped when it isn't on `PATH`.
-- [ ] 8. `Dockerfile` and `deploy/manifest.yaml`.
-- [ ] 9. Docs: README, ARCHITECTURE, the tracker rows, and the contract-request template
+- [x] 8. `Dockerfile` and `deploy/manifest.yaml`.
+- [x] 9. Docs: README, ARCHITECTURE, the tracker rows, and the contract-request template
       and first request.
-- [ ] 10. The proposal folder.
-- [ ] 11. Ruff, mypy, vulture, and the unit and governance tests, through the verifier.
+- [x] 10. The proposal folder.
+- [x] 11. Ruff, mypy, vulture, and the unit and governance tests, through the verifier.
       Then `scripts/check_chain.py origin/main HEAD`, `/adk-review`, `/simplify` and
       `/code-review low`. Commit the fixes.
-- [ ] 12. Write `## Next session` in this plan (the proposal changes `governance/`), fill in
+- [x] 12. Write `## Next session` in this plan (the proposal changes `governance/`), fill in
       Proof, move the plan to `completed/`, and commit.
 
 ## Risks
@@ -223,8 +223,36 @@ Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM
 
 ## Proof
 
-To be filled in: the verifier output, the `check_chain.py` output, the review results, and,
-after the owner batch, the build, scan and validation output.
+Run in this session on 2026-12-06, at the commit before the plan moved to `completed/`:
+
+```text
+$ .venv/bin/ruff check --config ruff.toml .            All checks passed!
+$ .venv/bin/ruff format --check --config ruff.toml .   35 files already formatted
+$ .venv/bin/vulture app tests scripts --min-confidence 80   (no output, exit 0)
+$ .venv/bin/mypy                                       Success: no issues found in 35 source files
+$ .venv/bin/pytest -q                                  582 passed, 1 deselected in 63.02s
+$ .venv/bin/python scripts/check_chain.py origin/main..HEAD   (no output, exit 0)
+```
+
+**After the proposal is applied.** This was simulated on a copy of HEAD (`git archive HEAD`,
+then `cp -R proposals/202612061123TM/. .`, then a fresh commit), with this venv:
+`585 passed, 1 deselected`. The three extra cases are the new protection tests for
+`agent_deployment.md`: its deny rule, its sandbox entry, and the `governance/` branch check.
+
+**The manifest against the real schema.** `deploy/manifest.yaml`, with an `image_tag`, was
+checked by `validate()` against `schemas/agent-manifest.schema.json` read from commit
+`fee9687` of the owner's local clone. The result was `[]`. This was a local sanity check
+only. The build fetches the tag over SSH, and refuses a commit or sha256 that doesn't match.
+
+**Reviews:**
+
+- `/adk-review` found 1 issue, fixed in `e6d366e`.
+- `/simplify` found 6 issues to fix, applied in `11169d7` and `dfcf51a`. The skipped
+  findings are under Decisions.
+- `/code-review low` found 0 important issues and 1 nit, fixed in `e27554a`.
+
+**Not yet proven:** the image build, the scan, conftest and the SSH fetch. They need the
+owner batch (Owner actions 2). Record their output here, or in the next plan.
 
 ## Decisions
 
@@ -293,9 +321,10 @@ after the owner batch, the build, scan and validation output.
    ```bash
    .venv/bin/pip install -r requirements-dev.lock     # only if step 3 couldn't install
    brew install conftest                              # optional; 0.71.1
-   .venv/bin/python scripts/package_agent.py acme     # fetch, validate, build; prints IMAGE and TAG
+   eval "$(.venv/bin/python scripts/package_agent.py acme | grep -E '^(IMAGE|TAG)=')"   # fetch, validate, build
+   cat build/dice-prime.yaml                          # the validated manifest
    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 \
-     image --exit-code 1 --severity CRITICAL agents/dice-prime:$TAG
+     image --exit-code 1 --severity CRITICAL "agents/$IMAGE:$TAG"
    docker buildx imagetools inspect python:3.14.10-slim   # record the digest
    ```
 3. **The infra PR, in order:**
@@ -312,3 +341,35 @@ after the owner batch, the build, scan and validation output.
 
    3. Add `build/dice-prime.yaml` as `clients/acme/agents/dice-prime.yaml`, with the real
       `OIDC_ISSUER` and its host in `egress`.
+
+## Next session
+
+**Where the work stands.** Every step of this plan is done and committed on
+`governance/agent-deployment`, and the plan is in `completed/`. Nothing is pushed.
+`proposals/202612061123TM/` waits for the owner. It changes `governance/` (the new
+`deployed_sinks` key), so applying it changes the governance hash, and this session can't
+continue after that (GOV-006).
+
+**What the owner applies:** `proposals/202612061123TM/`, which holds:
+
+- `docs/bootstrap-implementation/agent_deployment.md`;
+- `.claude/settings.json`;
+- `AGENTS.md`;
+- `.githooks/check_branch.sh`;
+- `.github/CODEOWNERS`;
+- `.github/workflows/governance.yml`;
+- `governance/allowlists/services.yaml`.
+
+Use the commands in Owner actions 1.
+
+**The next session's first steps:**
+
+1. Start a new session at the repo root, on `governance/agent-deployment`, after the apply
+   commit.
+2. Run the checks (the `verifier` subagent, or `.claude/hooks/checks_on_stop.sh`), and
+   expect 585 passed.
+3. Confirm the session refuses an edit to
+   `docs/bootstrap-implementation/agent_deployment.md`.
+4. When the owner has run Owner actions 2, record the build, conftest and trivy output in
+   this plan's Proof. Plan files can always be edited. If any check fails, start a fix plan
+   on a new `fix/<slug>` branch.
