@@ -251,8 +251,31 @@ only. The build fetches the tag over SSH, and refuses a commit or sha256 that do
   findings are under Decisions.
 - `/code-review low` found 0 important issues and 1 nit, fixed in `e27554a`.
 
-**Not yet proven:** the image build, the scan, conftest and the SSH fetch. They need the
-owner batch (Owner actions 2). Record their output here, or in the next plan.
+**The owner batch (Owner actions 2)** was run by the owner on 2026-12-06, at `5da6796`, after
+the apply commit. Its output is pasted in the next session:
+
+- **SSH fetch, schema check and conftest:** passed. `package_agent.py acme` fetched the
+  contract and wrote `build/dice-prime.yaml`. It reached the build, so `validate()` returned no
+  problems and conftest didn't refuse the manifest. The `grep` hid the script's skip line, but
+  conftest is installed at `/opt/homebrew/bin/conftest`, so it ran.
+- **Build:** `agents/dice-prime:2026.12.06-5da6796` (manifest list
+  `sha256:615c3b0398aa803568c33af252626c6503d9916ab5a2eaffbcf8c95dcd0f3153`). It took 21.5s.
+  `pip install` resolved every dependency on linux/arm64 under Python 3.14, so the arm64-wheel
+  risk didn't occur. The image seals governance hash
+  `29e9c7d80e2ca597f60079b43bc1dfab14097dc8`.
+- **Manifest:** `build/dice-prime.yaml` carries `image_tag: 2026.12.06-5da6796` and the
+  placeholder `OIDC_ISSUER` (`.../REPLACE-ME`), which the infra PR replaces.
+- **trivy 0.77.0**, `--severity CRITICAL --exit-code 1`: it found 0 vulnerabilities in debian
+  13.8 (87 packages) and in every Python package, and the command exited 0.
+- **Base image digest** (concern 3), `python:3.14.10-slim`:
+  - index `sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604`;
+  - linux/arm64/v8 `sha256:4106fd2b23bc61f5822ee27318c96fd6f1c0696c79ef0f5e2bcc9034bf159e59`.
+
+  The follow-up plan pins the index digest in the `Dockerfile`.
+
+**Not yet proven: the ECR push** (Owner actions 3.2). There is no shared-services account yet,
+so there is no ECR repository to push to. The owner chose to defer it on 2026-12-06. All of
+Owner actions 3 waits for that account, and nothing in this repo depends on it.
 
 ## Decisions
 
