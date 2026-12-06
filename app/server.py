@@ -5,32 +5,31 @@ only user id a session ever gets.
 """
 
 import os
+import time
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.datastructures import State
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.adk.runners import Runner
 from google.adk.sessions.database_session_service import DatabaseSessionService
+from google.adk.telemetry.setup import maybe_set_otel_providers
 from google.genai import types
 from joserfc import jwt
 from joserfc.errors import InvalidKeyIdError, JoseError
 from joserfc.jwk import KeySet
-from opentelemetry import metrics, trace
-from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from pydantic import BaseModel
 from sqlalchemy import URL
 
 from . import agent
 
 UNAUTHORIZED = HTTPException(401, 'Unauthorized', headers={'WWW-Authenticate': 'Bearer'})
+# A token with an unknown kid refreshes the issuer's keys. Without a limit, any caller could
+# make every request fetch from the issuer.
+REFRESH_SECONDS = 60
 
 
 def database_url(env: Mapping[str, str]) -> str:
@@ -46,20 +45,13 @@ def database_url(env: Mapping[str, str]) -> str:
   return url.render_as_string(hide_password=False)
 
 
-def set_telemetry() -> None:
-  # ADK exports OTLP over HTTP, so the exporters read the signal-specific endpoints the
-  # Dockerfile points at the sidecar's HTTP port. ADK's maybe_set_otel_providers would also
-  # send logs to the generic endpoint, which agent-service sets to the gRPC port.
-  tracer_provider = TracerProvider()
-  tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
-  trace.set_tracer_provider(tracer_provider)
-  reader = PeriodicExportingMetricReader(OTLPMetricExporter())
-  metrics.set_meter_provider(MeterProvider(metric_readers=[reader]))
-
-
 @asynccontextmanager
 async def lifespan(api: FastAPI) -> AsyncIterator[None]:
-  set_telemetry()
+  # agent-service points the generic OTLP endpoint at the sidecar's gRPC port, but ADK exports
+  # over HTTP. With it gone, ADK exports traces and metrics to the HTTP endpoints the Dockerfile
+  # sets, and no logs (docs/contract-requests/202612061123TM-otlp-http-port.md).
+  os.environ.pop('OTEL_EXPORTER_OTLP_ENDPOINT', None)
+  maybe_set_otel_providers()
   api.state.issuer = os.environ['OIDC_ISSUER']
   api.state.audience = os.environ['OIDC_AUDIENCE']
   api.state.keys = None
@@ -79,9 +71,9 @@ async def fetch_json(url: str) -> Any:  # noqa: ANN401 - JSON from the issuer
     return response.json()
 
 
-async def _key_set(request: Request, refresh: bool) -> KeySet:
-  state = request.app.state
-  if refresh or state.keys is None:
+async def _key_set(state: State, refresh: bool) -> KeySet:
+  if state.keys is None or (refresh and time.monotonic() - state.fetched_at > REFRESH_SECONDS):
+    state.fetched_at = time.monotonic()
     try:
       config = await fetch_json(f'{state.issuer}/.well-known/openid-configuration')
       state.keys = KeySet.import_key_set(await fetch_json(config['jwks_uri']))
@@ -103,9 +95,9 @@ async def caller(
   state = request.app.state
   try:
     try:
-      token = jwt.decode(credentials.credentials, await _key_set(request, False), ['RS256'])
-    except InvalidKeyIdError:  # The issuer rotated its keys.
-      token = jwt.decode(credentials.credentials, await _key_set(request, True), ['RS256'])
+      token = jwt.decode(credentials.credentials, await _key_set(state, False), ['RS256'])
+    except InvalidKeyIdError:  # The issuer may have rotated its keys.
+      token = jwt.decode(credentials.credentials, await _key_set(state, True), ['RS256'])
     claims = token.claims
     jwt.JWTClaimsRegistry(
       iss={'essential': True, 'value': state.issuer},
@@ -114,12 +106,11 @@ async def caller(
     ).validate(claims)
   except JoseError as error:
     raise UNAUTHORIZED from error
-  aud = claims.get('aud')
+  aud, scope = claims.get('aud'), claims.get('scope')
+  audiences = [aud] if isinstance(aud, str) else aud or []
   # Cognito access tokens carry no aud: the audience shows as the scope <audience>/invoke.
-  scopes = claims.get('scope')
-  if state.audience not in ([aud] if isinstance(aud, str) else aud or []) and not (
-    isinstance(scopes, str) and f'{state.audience}/invoke' in scopes.split()
-  ):
+  scopes = scope.split() if isinstance(scope, str) else []
+  if state.audience not in audiences and f'{state.audience}/invoke' not in scopes:
     raise UNAUTHORIZED
   sub: str = claims['sub']
   return sub

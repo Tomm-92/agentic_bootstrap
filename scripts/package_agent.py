@@ -31,8 +31,8 @@ class ContractError(Exception):
   """The pinned contract can't be trusted, or the manifest breaks it."""
 
 
-def _run(*args: str, cwd: Path | None = None) -> str:
-  result = subprocess.run(args, cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603 - fixed commands
+def _run(*args: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> str:
+  result = subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True, check=True)  # noqa: S603 - fixed commands
   return result.stdout.strip()
 
 
@@ -81,15 +81,8 @@ def run_conftest(contract: Path, client: str, manifest: Path) -> str:
 
 def image_tag(repo: Path) -> str:
   """<YYYY.MM.DD>-<short commit> from HEAD's UTC commit date: one commit, one tag."""
-  result = subprocess.run(
-    ['git', 'log', '-1', '--date=format-local:%Y.%m.%d', '--format=%cd-%h'],  # noqa: S607 - from PATH
-    cwd=repo,
-    env={**os.environ, 'TZ': 'UTC0'},
-    capture_output=True,
-    text=True,
-    check=True,
-  )
-  return result.stdout.strip()
+  log = ('git', 'log', '-1', '--date=format-local:%Y.%m.%d', '--format=%cd-%h')
+  return _run(*log, cwd=repo, env={**os.environ, 'TZ': 'UTC0'})
 
 
 def main(client: str) -> str:

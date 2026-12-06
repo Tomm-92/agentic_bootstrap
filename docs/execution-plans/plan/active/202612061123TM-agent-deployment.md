@@ -240,6 +240,39 @@ after the owner batch, the build, scan and validation output.
   202612042227TW also decided.
 - **Owner order:** the push is split from the build, because ECR refuses a push to a
   repository that doesn't exist yet.
+- **Building:** the session installed the new pins into `.venv` with
+  `pip --use-deprecated=legacy-certs --cert /etc/ssl/cert.pem`. pip's default truststore
+  verification fails behind the sandbox proxy. The sandbox wasn't changed.
+- **Building:** `types-jsonschema==4.26.0.20261006` was added as a dev dependency, so mypy
+  can check `scripts/package_agent.py` (DEP-001, for the owner's review).
+- **Building:** `check_chain.py` takes one rev-list range, so it ran as
+  `scripts/check_chain.py origin/main..HEAD`. The brief's `origin/main HEAD` reads the plan
+  at `origin/main` and fails.
+- **From /adk-review:** the proposed AGENTS.md layout tree now names `app/server.py`,
+  `deploy/`, `Dockerfile` and `docs/contract-requests/`.
+- **From /simplify, applied:**
+  - **Key refreshes are rate-limited** to once every 60 seconds (`REFRESH_SECONDS`). This
+    refines spec R14's "refetch once on an unknown `kid`": without the limit, any caller
+    with a well-formed token could make every request fetch from the issuer twice.
+    `test_unknown_kid_refetches_the_keys_at_most_once_a_minute` replaces the old test.
+  - **Telemetry uses ADK's built-in setup.** The lifespan drops the generic
+    `OTEL_EXPORTER_OTLP_ENDPOINT`, then calls ADK's `maybe_set_otel_providers`, instead of
+    building its own providers. The workaround is one line, removed when the contract
+    request lands, and a test covers it.
+  - `_key_set` takes the app state, and the audience check is flat.
+  - `image_tag` uses `_run`.
+  - The 401 cases use `pytest.param` IDs.
+- **From /simplify, skipped:**
+  - **A shared `httpx.AsyncClient`:** it only matters on refreshes, which are now
+    rate-limited.
+  - **A runtime-only lock:** the dev lock is the only source of runtime pins.
+  - **Naming only the tool-target keys in `services.yaml`:** it would also stop
+    `telemetry_exporters` being targets, which changes TOOL-001 behaviour beyond this spec.
+  - **A test in place of the script's `/healthz` check:** spec R6 requires the refusal.
+  - **Calling `governance_hash` from the script:** the script runs as a file, so `app` isn't
+    importable.
+  - **A shared parser and git helper for `tests/governance/`:** it would need a
+    `conftest.py` outside this plan's scope, and the helper continues an existing pattern.
 
 ## Owner actions
 
