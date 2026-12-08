@@ -32,8 +32,10 @@ class Repo:
   def __init__(self, path):
     self.path = path
 
-  def run(self, *cmd, stdin=None):
-    env = {**os.environ, **GIT_ENV, 'CLAUDE_PROJECT_DIR': str(self.path)}
+  def run(self, *cmd, stdin=None, env=None):
+    # A session started by the build-telemetry launcher must not leak its marker in.
+    inherited = {k: v for k, v in os.environ.items() if k != 'BUILD_TELEMETRY_RUN'}
+    env = {**inherited, **GIT_ENV, 'CLAUDE_PROJECT_DIR': str(self.path), **(env or {})}
     return subprocess.run(  # noqa: S603 - fixed test commands, run inside a temporary repo
       [str(c) for c in cmd],
       cwd=self.path,
@@ -61,9 +63,9 @@ class Repo:
   def sha(self):
     return self.git('rev-parse', 'HEAD:governance')
 
-  def gate(self, event, session='s', **fields):
+  def gate(self, event, session='s', env=None, **fields):
     payload = {'hook_event_name': event, 'session_id': session, **fields}
-    return self.run(HOOKS / 'governance_gate.sh', stdin=json.dumps(payload))
+    return self.run(HOOKS / 'governance_gate.sh', stdin=json.dumps(payload), env=env)
 
   def edit(self, path, **tool_input):
     return self.gate('PreToolUse', tool_input={'file_path': str(path), **tool_input})
@@ -114,6 +116,70 @@ def test_session_start_reports_hash_session_and_plan(repo):
   assert repo.sha() in result.stdout
   assert '0001-a.md' in result.stdout
   assert 'abc' in result.stdout
+
+
+# Plan 202612042212TW decision 3: these skips go once the owner applies the proposal.
+needs_build_gate = pytest.mark.skipif(
+  'BUILD_TELEMETRY_RUN' not in (HOOKS / 'governance_gate.sh').read_text(),
+  reason='the gate under test has no build-telemetry check until the proposal is applied',
+)
+needs_build_guard = pytest.mark.skipif(
+  'build_session' not in (HOOKS / 'branch_guard.sh').read_text(),
+  reason='the guard under test has no build_session pattern until the proposal is applied',
+)
+DESIGN = 'Run the design session in docs/bootstrap-implementation/agent_governance.md.'
+MARKER = {'BUILD_TELEMETRY_RUN': 'run-1'}
+
+
+def _build_branch(repo):
+  repo.git('switch', '-q', '-c', 'governance/agent-purpose')
+
+
+def _a00_plan(repo):
+  add_plan(repo, 'A00-agent-purpose.md')
+
+
+def _main(repo):
+  pass
+
+
+@needs_build_gate
+@pytest.mark.parametrize(
+  ('setup', 'prompt', 'kind'),
+  [
+    (_build_branch, 'Build plan A00.', 'build'),
+    (_a00_plan, 'Build plan A00.', 'build'),
+    (_main, DESIGN, 'design'),
+    (_main, f'{DESIGN.upper()} The purpose inputs are in notes.md.', 'design'),
+    (_build_branch, DESIGN, 'design'),
+  ],
+  ids=['build branch', 'A00 plan', 'design phrase', 'design phrase in capitals', 'resumed design'],
+)
+def test_design_and_build_sessions_need_the_launcher(repo, setup, prompt, kind):
+  setup(repo)
+  result = repo.gate('UserPromptSubmit', prompt=prompt)
+  assert blocked(result)
+  assert f'scripts/build_session.sh {kind}' in json.loads(result.stdout)['reason']
+  assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt, env=MARKER))
+
+
+@needs_build_gate
+@pytest.mark.parametrize('branch', ['main', 'governance/build-telemetry'])
+@pytest.mark.parametrize('prompt', ['Build plan 0001.', 'Summarise agent_governance.md.'])
+def test_other_sessions_need_no_launcher(repo, branch, prompt):
+  if branch != 'main':
+    repo.git('switch', '-q', '-c', branch)
+  add_plan(repo)
+  assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt))
+
+
+@needs_build_gate
+def test_session_start_reports_the_build_run(repo):
+  assert 'Build telemetry' not in repo.gate('SessionStart', source='startup').stdout
+  _build_branch(repo)
+  assert 'Build telemetry is off' in repo.gate('SessionStart', source='startup').stdout
+  started = repo.gate('SessionStart', source='startup', env=MARKER)
+  assert 'Build telemetry run: run-1.' in started.stdout
 
 
 def test_session_start_warns_when_git_hooks_are_off(repo):
@@ -363,6 +429,8 @@ PAID = [
   'claude -p "say hi"',
   'claude --model claude-haiku-5-5 --print --max-turns 3 hi',
   'cd evals && claude -p',
+  pytest.param('scripts/build_session.sh build', marks=needs_build_guard),
+  pytest.param('./scripts/build_session.sh design run-1 --model x', marks=needs_build_guard),
 ]
 
 
@@ -389,6 +457,8 @@ def test_guard_leaves_paid_commands_to_the_ask_rules_in_manual_mode(repo, comman
     'git add scripts/agent_evals.py scripts/ci_triage.py',
     'ls -p .claude',
     'claude --help',
+    'git add scripts/build_session.sh',
+    '.venv/bin/pytest -q tests/governance/test_build_session.py',
   ],
 )
 def test_guard_allows_unpaid_commands_in_auto_mode(repo, command):
