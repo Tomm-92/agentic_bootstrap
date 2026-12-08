@@ -123,7 +123,8 @@ def test_every_hook_script_exists():
   for command in commands:
     name = re.fullmatch(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/(\S+\.sh)', command)
     assert name, command
-    assert (HOOKS / name[1]).exists(), command
+    # The proposal holds only the hooks it changes; the rest stay live once it's applied.
+    assert any((d / name[1]).exists() for d in (HOOKS, PROJECT / '.claude/hooks')), command
 
 
 def test_retention_matches_retention_days():
