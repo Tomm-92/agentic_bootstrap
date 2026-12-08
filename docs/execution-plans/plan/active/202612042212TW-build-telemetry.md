@@ -87,7 +87,7 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 
 - [ ] Commit this plan to `plan/active/` on `governance/build-telemetry`, with the
       `Governance:` and `Plan: 202612042212TW` trailers.
-- [ ] Verify concern 1 against the installed Claude Code 2.1.332, and record the
+- [x] Verify concern 1 against the installed Claude Code 2.1.332 (decision 4), and record the
       result in Decisions. Already seen while planning:
       - A subagent's transcript is
         `~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`. Its first
@@ -156,6 +156,20 @@ Filled in during the build: test output against the proposal, and the full check
    the owner has applied it, one commit removes the skips, changing no assertion, as
    commit 52fff3d did for plan 202612042015TW. The launcher and dashboard tests aren't
    protected, so they always run.
+4. **Concern 1 holds in Claude Code 2.1.332**, read from the installed binary
+   (`~/.local/share/claude/versions/2.1.332`) and this session's own subagent
+   transcript:
+   - The SubagentStop input schema is
+     `{hook_event_name, stop_hook_active, agent_id, agent_transcript_path, agent_type,
+     last_assistant_message?, background_tasks?}`, plus the common `session_id`.
+   - The event emitter (`gd`) stamps every event, `api_request` and `tool_result`
+     included, with `agent_id` and `parent_agent_id` from the agent context, for any
+     agent but the main one.
+   - A subagent transcript's first line is `{type: "user", timestamp, message: {role:
+     "user", content}}`, where `content` is the prompt.
+
+   So the design stands, and the time-window fallback isn't needed. Requirement 18
+   still proves it on the wire.
 
 ## Owner actions
 
