@@ -109,9 +109,9 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 - [x] Run the governance tests against the proposal, with
       `HOOKS_DIR=proposals/202612042212TW/.claude/hooks` and
       `SETTINGS_PATH=proposals/202612042212TW/.claude/settings.json`.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass.
-- [ ] Record requirement 18 as `deferred` in Proof and Owner actions.
-- [ ] Update `handover-agent-gov.md`'s "Where things stand", then stop for the owner
+- [x] ruff, mypy, vulture, and the unit and governance tests pass.
+- [x] Record requirement 18 as `deferred` in Proof and Owner actions.
+- [x] Update `handover-agent-gov.md`'s "Where things stand", then stop for the owner
       to apply the proposal (Owner actions 1).
 - [ ] After the apply commit: remove the decision 3 skips in one commit, run the
       checks against the live files, and delete nothing else.
@@ -148,7 +148,11 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
   are unchanged from the live file.
 - **Each proposal against its live file** (`diff`): each differs only as intended.
 - **Requirement 18, the end-to-end check:** `deferred` to the owner (Owner actions 3).
-- **The full checks:** below.
+- **The full checks:** the verifier ran `echo '{"force": true}' |
+  CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`, which exited 0 with no
+  output, so ruff, ruff format, vulture, mypy and pytest all passed. No file under `app/`
+  changed, so it ran no scripted session. `.venv/bin/pytest -q` gave `552 passed, 38
+  skipped, 1 deselected in 41.64s`.
 
 ## Decisions
 

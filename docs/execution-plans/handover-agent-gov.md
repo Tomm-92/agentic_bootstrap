@@ -50,8 +50,8 @@ The work is split into two changes, in this order:
 | --- | --- | --- |
 | Intent | `docs/execution-plans/intent/202612042212TW-build-telemetry.md` | **Accepted** by Tom Wilkinson, 2026-12-04 |
 | Spec | `docs/execution-plans/spec/202612042212TW-build-telemetry.md` | **Draft**: gate narrowed and explicit `Phase:` labels added 2026-12-08; awaiting owner re-acceptance |
-| Plan | none yet | Written after the spec is accepted |
-| Branch | `governance/build-telemetry`, from `main`, created 2026-12-08 | Intent and spec still uncommitted |
+| Plan | `docs/execution-plans/plan/active/202612042212TW-build-telemetry.md` | **Built**, 2026-12-08. Waiting for the owner to apply `proposals/202612042212TW/` (plan Owner actions 1) |
+| Branch | `governance/build-telemetry`, from `main`, created 2026-12-08 | Intent, spec, plan and build committed |
 
 Other untracked files on `main` that don't belong to this work:
 `docs/execution-plans/intent/202612042225TW-governance-check.md` and
