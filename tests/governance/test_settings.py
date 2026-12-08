@@ -117,6 +117,32 @@ def test_governance_hooks_are_wired():
   assert any('branch_guard.sh' in c for c in _matched('PreToolUse', 'Bash'))
 
 
+# Plan 202612042212TW decision 3: this skip goes once the owner applies the proposal.
+needs_build_telemetry = pytest.mark.skipif(
+  'SubagentStop' not in SETTINGS['hooks'],
+  reason='the settings under test have no build telemetry until the proposal is applied',
+)
+
+
+@needs_build_telemetry
+def test_build_phase_hook_is_wired():
+  assert any('build_phase.sh' in c for c in _commands('SubagentStop'))
+
+
+@needs_build_telemetry
+@pytest.mark.parametrize(
+  'rule', ['Bash(*build_session.sh design*)', 'Bash(*build_session.sh build*)']
+)
+def test_the_build_telemetry_launcher_asks_first(rule):
+  assert rule in SETTINGS['permissions']['ask']
+
+
+def test_settings_turn_no_telemetry_on():
+  # Claude Code ignores exporter variables here, and the launcher owns them (spec 202612042212TW).
+  env = SETTINGS.get('env', {})
+  assert not [k for k in env if k.startswith('OTEL_') or k == 'CLAUDE_CODE_ENABLE_TELEMETRY']
+
+
 def test_every_hook_script_exists():
   commands = [c for event in SETTINGS['hooks'] for c in _commands(event)]
   assert commands
