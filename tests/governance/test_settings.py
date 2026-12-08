@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 PROJECT = Path(__file__).parent.parent.parent
+HOOKS = Path(os.environ.get('HOOKS_DIR', '.claude/hooks'))
+HOOKS = HOOKS if HOOKS.is_absolute() else PROJECT / HOOKS
 SETTINGS = json.loads(
   Path(os.environ.get('SETTINGS_PATH', PROJECT / '.claude/settings.json')).read_text()
 )
@@ -121,7 +123,7 @@ def test_every_hook_script_exists():
   for command in commands:
     name = re.fullmatch(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/(\S+\.sh)', command)
     assert name, command
-    assert (PROJECT / '.claude/hooks' / name[1]).exists(), command
+    assert (HOOKS / name[1]).exists(), command
 
 
 def test_retention_matches_retention_days():
