@@ -113,9 +113,9 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 - [x] Record requirement 18 as `deferred` in Proof and Owner actions.
 - [x] Update `handover-agent-gov.md`'s "Where things stand", then stop for the owner
       to apply the proposal (Owner actions 1).
-- [ ] After the apply commit: remove the decision 3 skips in one commit, run the
+- [x] After the apply commit: remove the decision 3 skips in one commit, run the
       checks against the live files, and delete nothing else.
-- [ ] Move this plan to `completed/`.
+- [x] Move this plan to `completed/`.
 
 ## Risks
 
@@ -147,6 +147,10 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
   `build_session.sh`. On `branch_guard.sh` it reports only SC1087 on three lines that
   are unchanged from the live file.
 - **Each proposal against its live file** (`diff`): each differs only as intended.
+- **After the owner's apply commit (6b880eb):** each live file matched its proposal
+  byte for byte (`cmp`), and `build_phase.sh` is executable. With decision 3's skips
+  removed (5290afb), `.venv/bin/pytest -q` gave `590 passed, 1 deselected in 46.25s`
+  against the live files.
 - **Requirement 18, the end-to-end check:** `deferred` to the owner (Owner actions 3).
 - **The full checks:** the verifier ran `echo '{"force": true}' |
   CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`, which exited 0 with no
@@ -211,7 +215,7 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 
 ## Owner actions
 
-1. Review `proposals/202612042212TW/`, then apply it on this branch:
+1. Done in 6b880eb. Review `proposals/202612042212TW/`, then apply it on this branch:
    `cp -R proposals/202612042212TW/. . && rm -rf proposals/202612042212TW`, and commit
    it with the trailers.
 2. Start the stack: `docker compose -f observability/compose.yaml up -d`.
