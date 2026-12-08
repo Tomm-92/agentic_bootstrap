@@ -42,5 +42,12 @@ def test_prometheus_receives_otlp():
   assert '--web.enable-otlp-receiver' in COMPOSE['services']['prometheus']['command']
 
 
-def test_dashboard_parses():
-  assert json.loads((STACK / 'grafana/dashboards/governance.json').read_text())['panels']
+@pytest.mark.parametrize('name', ['governance', 'build'])
+def test_dashboard_parses(name):
+  assert json.loads((STACK / f'grafana/dashboards/{name}.json').read_text())['panels']
+
+
+def test_build_dashboard_selects_a_run():
+  # Spec 202612042212TW: every panel is filtered to one build.run.
+  build = json.loads((STACK / 'grafana/dashboards/build.json').read_text())
+  assert [v['label'] for v in build['templating']['list']] == ['build.run']
