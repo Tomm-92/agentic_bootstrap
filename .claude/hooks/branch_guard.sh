@@ -23,6 +23,8 @@ plain=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<<"$cmd")
 paid='pytest.*-m[[:space:]]*integration|local_session.*--real|adk[[:space:]]+(run|web)|eval_pass_rate'
 # Plan 0028: the coding-agent evals, the CI triage's paid step, and any print-mode claude.
 paid+='|agent_evals(\.py)?[[:space:]]+run|ci_triage(\.py)?[[:space:]]+run'
+# Plan 202612042212TW: the build-telemetry launcher starts a paid claude session.
+paid+='|build_session\.sh[[:space:]]+(design|build)'
 paid+='|(^|[^[:alnum:]_.-])claude([[:space:]][^;&|]*)?[[:space:]](-p|--print)([[:space:]]|$)'
 [[ $(jq -r '.permission_mode // empty' <<<"$input") != default && $plain =~ $paid ]] &&
   deny "COST-001: paid-model commands run only in manual mode; record the check as deferred for the owner's terminal."
