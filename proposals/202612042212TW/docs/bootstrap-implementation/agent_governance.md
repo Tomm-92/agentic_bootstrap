@@ -65,8 +65,8 @@ and asks the user only when a part stops.
 4. **After the run.** Do the steps at the end of this file.
 
 **To resume,** start a new session with the same launcher command and prompt. The design
-session continues from the first missing or unaccepted document. The build session continues from the
-first unticked part.
+session continues from the first missing or unaccepted document. The build session
+continues from the first unticked part.
 
 ## Rules for the run
 

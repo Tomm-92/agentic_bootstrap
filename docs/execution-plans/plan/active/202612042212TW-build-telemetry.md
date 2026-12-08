@@ -85,7 +85,7 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 
 ## Order of work
 
-- [ ] Commit this plan to `plan/active/` on `governance/build-telemetry`, with the
+- [x] Commit this plan to `plan/active/` on `governance/build-telemetry`, with the
       `Governance:` and `Plan: 202612042212TW` trailers.
 - [x] Verify concern 1 against the installed Claude Code 2.1.332 (decision 4), and record the
       result in Decisions. Already seen while planning:
@@ -98,15 +98,15 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
       `agent_id` on `api_request` and `tool_result` events can only be proven by the
       owner's check (requirement 18). If the schema lacks `agent_id`, stop and ask:
       that is the spec's time-window fallback.
-- [ ] Change `test_every_hook_script_exists` to resolve hooks through `HOOKS_DIR`, in
+- [x] Change `test_every_hook_script_exists` to resolve hooks through `HOOKS_DIR`, in
       its own commit, citing spec requirement 17.
-- [ ] Phase hook proposal, fixtures and `test_build_phase.py`.
-- [ ] Gate and guard proposals, with their `test_hooks.py` cases.
-- [ ] Settings proposal, with its `test_settings.py` cases.
-- [ ] Launcher and `test_build_session.py`.
-- [ ] Dashboard and the `test_observability.py` change.
-- [ ] `agent_governance.md` proposal, `README.md` and `observability/README.md`.
-- [ ] Run the governance tests against the proposal, with
+- [x] Phase hook proposal, fixtures and `test_build_phase.py`.
+- [x] Gate and guard proposals, with their `test_hooks.py` cases.
+- [x] Settings proposal, with its `test_settings.py` cases.
+- [x] Launcher and `test_build_session.py`.
+- [x] Dashboard and the `test_observability.py` change.
+- [x] `agent_governance.md` proposal, `README.md` and `observability/README.md`.
+- [x] Run the governance tests against the proposal, with
       `HOOKS_DIR=proposals/202612042212TW/.claude/hooks` and
       `SETTINGS_PATH=proposals/202612042212TW/.claude/settings.json`.
 - [ ] ruff, mypy, vulture, and the unit and governance tests pass.
@@ -134,7 +134,21 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 
 ## Proof
 
-Filled in during the build: test output against the proposal, and the full checks.
+- **Against the proposal:** `HOOKS_DIR=proposals/202612042212TW/.claude/hooks
+  SETTINGS_PATH=proposals/202612042212TW/.claude/settings.json .venv/bin/pytest -q
+  tests/governance` gave `519 passed in 37.55s`.
+- **Against the live files:** `.venv/bin/pytest -q tests/governance` gave `481 passed,
+  38 skipped in 33.86s`. The 38 skips are decision 3's.
+- **The hook on a real transcript:** run on this session's verifier subagent
+  transcript, with a stub `curl`, it wrote
+  `{"time":"2026-12-08T20:13:39Z","session_id":"s1","agent_id":"a6ffc677b2d48ae5f","agent_type":"verifier","phase":"verifier","started":"2026-12-08T19:51:18.553Z","duration_ms":1341055}`
+  and posted the same fields as OTLP attributes under `service.name=build-phase`.
+- **shellcheck:** clean on `build_phase.sh`, `governance_gate.sh` and
+  `build_session.sh`. On `branch_guard.sh` it reports only SC1087 on three lines that
+  are unchanged from the live file.
+- **Each proposal against its live file** (`diff`): each differs only as intended.
+- **Requirement 18, the end-to-end check:** `deferred` to the owner (Owner actions 3).
+- **The full checks:** below.
 
 ## Decisions
 
@@ -170,6 +184,26 @@ Filled in during the build: test output against the proposal, and the full check
 
    So the design stands, and the time-window fallback isn't needed. Requirement 18
    still proves it on the wire.
+5. **The paid pattern and the ask rules match `build_session.sh design|build`**, not
+   the spec's `Bash(*build_session*)`. The broad form would deny or prompt for
+   `git add scripts/build_session.sh` and for the launcher's own free tests. Every
+   real launch has the session kind as its first argument, so the guard still
+   catches it (COST-001).
+6. **With `--no-collector`, the launcher sets only `BUILD_TELEMETRY_RUN=none`.** It
+   exports no exporter variable, because there is nothing to export to, and appends
+   nothing to `runs.jsonl`. Its usage is `build_session.sh <design|build> [<run> |
+   --no-collector] [claude args...]`.
+7. **Fixture transcripts are written by the tests**, not kept in
+   `tests/fixtures/build_phase/`. Each case writes its own two-line transcript, which
+   keeps the prompt next to the assertion.
+8. **`test_every_hook_script_exists` looks in `HOOKS_DIR` and the live hooks.** The
+   proposal holds only the hooks it changes, and applying it overlays them on the live
+   ones. Pointed only at the proposal, the test failed on the unchanged
+   `lint_on_edit.sh` and `checks_on_stop.sh`. Commit 082a0d3.
+9. **The dashboard's run totals join `target_info`.** Prometheus doesn't promote
+   resource attributes here, so `build_run` is only on `target_info`, and the
+   `build.run` variable reads its values from there. Loki keeps `build.run` and
+   `agent_id` as structured metadata, which the panels filter on.
 
 ## Owner actions
 
