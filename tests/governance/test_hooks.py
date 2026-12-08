@@ -118,15 +118,6 @@ def test_session_start_reports_hash_session_and_plan(repo):
   assert 'abc' in result.stdout
 
 
-# Plan 202612042212TW decision 3: these skips go once the owner applies the proposal.
-needs_build_gate = pytest.mark.skipif(
-  'BUILD_TELEMETRY_RUN' not in (HOOKS / 'governance_gate.sh').read_text(),
-  reason='the gate under test has no build-telemetry check until the proposal is applied',
-)
-needs_build_guard = pytest.mark.skipif(
-  'build_session' not in (HOOKS / 'branch_guard.sh').read_text(),
-  reason='the guard under test has no build_session pattern until the proposal is applied',
-)
 DESIGN = 'Run the design session in docs/bootstrap-implementation/agent_governance.md.'
 MARKER = {'BUILD_TELEMETRY_RUN': 'run-1'}
 
@@ -143,7 +134,6 @@ def _main(repo):
   pass
 
 
-@needs_build_gate
 @pytest.mark.parametrize(
   ('setup', 'prompt', 'kind'),
   [
@@ -163,7 +153,6 @@ def test_design_and_build_sessions_need_the_launcher(repo, setup, prompt, kind):
   assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt, env=MARKER))
 
 
-@needs_build_gate
 @pytest.mark.parametrize('branch', ['main', 'governance/build-telemetry'])
 @pytest.mark.parametrize('prompt', ['Build plan 0001.', 'Summarise agent_governance.md.'])
 def test_other_sessions_need_no_launcher(repo, branch, prompt):
@@ -173,7 +162,6 @@ def test_other_sessions_need_no_launcher(repo, branch, prompt):
   assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt))
 
 
-@needs_build_gate
 def test_session_start_reports_the_build_run(repo):
   assert 'Build telemetry' not in repo.gate('SessionStart', source='startup').stdout
   _build_branch(repo)
@@ -429,8 +417,8 @@ PAID = [
   'claude -p "say hi"',
   'claude --model claude-haiku-5-5 --print --max-turns 3 hi',
   'cd evals && claude -p',
-  pytest.param('scripts/build_session.sh build', marks=needs_build_guard),
-  pytest.param('./scripts/build_session.sh design run-1 --model x', marks=needs_build_guard),
+  'scripts/build_session.sh build',
+  './scripts/build_session.sh design run-1 --model x',
 ]
 
 

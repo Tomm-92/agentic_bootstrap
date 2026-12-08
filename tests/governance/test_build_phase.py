@@ -15,11 +15,6 @@ HOOK = HOOKS / 'build_phase.sh'
 PRIVATE = 'private prompt text'
 STARTED = '2026-12-08T19:51:18.553Z'
 
-# Plan 202612042212TW decision 3: removed once the owner applies the proposal.
-pytestmark = pytest.mark.skipif(
-  not HOOK.exists(), reason='no build_phase.sh in HOOKS_DIR until the proposal is applied'
-)
-
 
 def transcript(tmp_path, content):
   path = tmp_path / 'agent.jsonl'
