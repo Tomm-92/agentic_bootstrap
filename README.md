@@ -104,7 +104,12 @@ of commands for you to run.
 
 The run takes two Claude Code sessions, with one step of yours in between.
 
-**Design session.** Start Claude Code at the repo root and say:
+Start the telemetry stack first (`docker compose -f observability/compose.yaml up -d`),
+and start each session with the launcher instead of plain `claude`. It records where
+the run spends cost and time, for the Build telemetry dashboard. See [Telemetry from
+build sessions](observability/README.md#telemetry-from-build-sessions).
+
+**Design session.** At the repo root, run `scripts/build_session.sh design`, and say:
 
 > *"Run the design session in docs/bootstrap-implementation/agent_governance.md."*
 
@@ -130,7 +135,8 @@ git add -A && git commit -m "Apply proposal A00: profile, tools and allowlists" 
 Plan: A00"
 ```
 
-**Build session.** Start a new session and say:
+**Build session.** Start a new session with `scripts/build_session.sh build`, which
+continues the design session's run, and say:
 
 > *"Build plan A00."*
 
