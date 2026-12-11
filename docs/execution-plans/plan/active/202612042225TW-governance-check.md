@@ -8,6 +8,8 @@ scope_paths:
   - .claude/skills/governance-check/SKILL.md
   - README.md
   - docs/execution-plans/**
+  - docs/records/governance_activation.md
+  - docs/bootstrapper_tech_debt_tracker.md
 ---
 
 # Plan 202612042225TW: governance-check
@@ -68,6 +70,24 @@ squashed.
   `/governance-check`, its `--history` and `--since` options, and that it only
   reports.
 
+Reopened 2026-12-11 for the owner's review of the first report (decisions 15 and 16):
+
+- `docs/records/governance_activation.md`: in the GOV-004 (trailer check), SEC-002
+  (gitleaks) and DEP-001 (audit) rows, the Evidence cell's
+  `proposals/0001/.github/workflows/governance.yml` becomes
+  `.github/workflows/governance.yml`. Result and Owner check stay as they are.
+- `.claude/skills/governance-check/SKILL.md`: step 2.4 "Known gaps", and its bullet in
+  the report template, check only `docs/bootstrapper_tech_debt_tracker.md`.
+- `docs/execution-plans/spec/202612042225TW-governance-check.md`: requirement 11's
+  Known gaps bullet is amended the same way, with a note naming this reopening.
+  `Status` is untouched.
+- `docs/bootstrapper_tech_debt_tracker.md`: only if the probe shows that the sandbox
+  allows writes to `.git/config`. The first row's sentence "The sandbox already refuses
+  writes to `.git/config`." is then corrected.
+- `docs/execution-plans/governance-check.md`: replaced by a fresh run's report.
+- `docs/execution-plans/handover-governance-check-findings.md`: progress record while
+  the reopening is open. Deleted when it completes.
+
 ## Order of work
 
 - [x] Create branch `feature/governance-check` from `main`. Commit the intent, spec,
@@ -96,6 +116,29 @@ squashed.
       `docs/execution-plans/governance-check.md` on every run. Amend spec
       requirements 12 and 13, the skill and the README. Write the first run's
       report, rerun the checks, move the plan back to `completed/`, and commit.
+- [x] Owner: switch to `feature/governance-check` (it and
+      `fix/governance-check-findings` were both at `e8c5784`, so no file changes) and
+      delete `fix/governance-check-findings`.
+- [x] Reopened again, 2026-12-11, for the owner's review of the first report
+      (decisions 15 and 16). Move this plan back to `active/`, add the two
+      `scope_paths`, fold in withdrawn plan 202612082012TW, and update the handover.
+      Commit.
+- [ ] Correct the three ledger Evidence cells. Commit.
+- [ ] Narrow the skill's Known gaps step and spec requirement 11. Commit.
+- [ ] Probe `.git/config` from the sandbox:
+      `git config --local governance.probe 1`. If it is refused, the tracker row
+      stands. If it succeeds, run `git config --local --unset governance.probe`
+      straight away, correct the tracker row and add an owner action. Record the result
+      under Proof. Commit any tracker change.
+- [ ] Rerun `.venv/bin/python -m scripts.check_governance --history chore/main-backup`
+      and follow the skill's steps to rewrite `docs/execution-plans/governance-check.md`.
+      Expected: the three evidence `FAIL`s pass, the 11 weakenings remain and are marked
+      accepted, and no Known gaps note names `project_governance.md`. Commit.
+- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
+      Paste the output under Proof.
+- [ ] Move this plan to `completed/`, delete the handover, and commit.
+- [ ] Owner: push `feature/governance-check`, and review the ledger and spec diffs in
+      the PR.
 
 ## Risks
 
@@ -113,6 +156,13 @@ squashed.
   `git status --ignored` is empty after a run on a temporary repo.
 - **Registry maintenance.** It is keyed on the exact `by` text, so a reworded control
   fails the coverage test. This is intended (spec concern 3).
+- **Writing `SKILL.md` again (reopening).** The Bash sandbox denies writes to
+  `.claude/skills/`. Use the Edit tool, which may raise a permission prompt. If the
+  edit is refused, stop and ask.
+- **The `.git/config` probe** writes one harmless key and removes it straight away.
+  Nothing else in `.git/config` changes.
+- **An amended accepted spec.** Requirement 11 changes after acceptance, as
+  requirements 12 and 13 did at the first reopening. The owner sees the diff in the PR.
 
 ## Proof
 
@@ -226,18 +276,35 @@ Spec gaps found while planning, resolved here:
       unless the active plan listed it in `scope_paths`.
     - **What the skill doesn't do:** it doesn't commit the report. The session's
       plan decides that.
+15. **The owner's review of the first report (2026-12-08).** It settles the five owner
+    actions this plan listed at its first completion:
+
+    | Finding | Decision | Why |
+    | --- | --- | --- |
+    | EVID-001 S09 sprint review removed (high) | Accept, no change | Intent 0027: there's one owner and no sprints. Both EVID-001 D controls pass |
+    | `retention_days` 90 to 30 | Accept, no change | Intent 0027: matches `cleanupPeriodDays` |
+    | 4 tools added at `free` | Accept, no change | Owner-applied proposal (plan 202612042114TW); no paths or targets |
+    | `claude-haiku-5-5` gets `coding-agent` use | Accept, no change | Plan 0028, spec requirement 19 |
+    | 4 settings entries for the old doc paths | Accept, no change | Plan 0020 moved the docs; the new paths have both entries |
+    | How to stop the 11 accepted weakenings reporting | Keep the arming baseline; no default `--since` | The owner prefers an unchanged baseline. The report marks each one defensible |
+    | 3 stale ledger Evidence cells (low) | Agent edits, owner reviews | The ledger isn't protected. Only the Evidence cell changes, never Result or Owner check |
+    | 5 stale "Known gaps" rows | Narrow the skill to the tracker. `project_governance.md` is unchanged | The section is the bootstrap's seed list ("Seed the tracker with these"), so its rows close by design. The live record is the tracker, pruned in plan 202612042227TW |
+    | `.git/config`: doc row vs tracker row | Probe, then correct the tracker if it's wrong | The doc row is part of the seed list and isn't edited. Only the tracker claims a current fact |
+    | Keep `chore/main-backup` | Keep | `--history` needs it; `main`'s history is squashed |
+16. **Why this plan reopens rather than a new one (owner decision, 2026-12-11).** The
+    review was first planned as plan 202612082012TW, approved 2026-12-08, on
+    `fix/governance-check-findings` stacked on `feature/governance-check`. The
+    commit-msg hook (GOV-007) counts plans on `HEAD --not main origin/main`, so it
+    refused that plan's first commit: "this commit is for plan '202612082012TW', but
+    'fix/governance-check-findings' already has commits for plan '202612042225TW'". The
+    governance-check PR can't merge yet. 202612082012TW was never committed; it is
+    withdrawn and folded in here, and the work lands in the governance-check PR.
 
 ## Owner actions
 
-- Correct the three stale ledger Evidence cells (GOV-004 CI, SEC-002 gitleaks, DEP-001
-  audit) to cite `.github/workflows/governance.yml` (EVID-001: the ledger is the
-  owner's record).
-- Decide how to stop the eleven defensible weakenings reporting on every run. One
-  option is a later `--since`, such as the PR #16 merge `ae37605`, which records the
-  decision in the command, not in a file. The other is to keep the arming baseline
-  and accept the noise.
-- Decide whether to refresh the five stale "Known gaps" rows in
-  `project_governance.md`, through a proposal.
-- Settle the `.git/config` question: does the sandbox refuse a write to it? Then
-  correct whichever of the doc's Known gaps row and the tracker's first row is wrong.
+- Review the ledger diff: only the three Evidence cells should change.
+- If the probe shows the sandbox allows writes to `.git/config`: decide whether to add
+  `./.git/config` to `denyWrite` in `.claude/settings.json`. That is a protected path,
+  so it needs its own `governance/` plan and a proposal.
+- Push `feature/governance-check` when the reopening completes.
 - Keep `chore/main-backup` for as long as `--history` needs it.
