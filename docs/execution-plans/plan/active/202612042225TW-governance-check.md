@@ -123,7 +123,7 @@ Reopened 2026-12-11 for the owner's review of the first report (decisions 15 and
       (decisions 15 and 16). Move this plan back to `active/`, add the two
       `scope_paths`, fold in withdrawn plan 202612082012TW, and update the handover.
       Commit.
-- [ ] Correct the three ledger Evidence cells. Commit.
+- [x] Correct the three ledger Evidence cells. Commit.
 - [ ] Narrow the skill's Known gaps step and spec requirement 11. Commit.
 - [ ] Probe `.git/config` from the sandbox:
       `git config --local governance.probe 1`. If it is refused, the tracker row
