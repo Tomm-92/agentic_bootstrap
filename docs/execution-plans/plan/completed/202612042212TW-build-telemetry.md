@@ -121,9 +121,9 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 - [x] Record requirement 18's results under Proof, and the `Phase:` finding as
       decision 10. Mark Owner actions 2 to 4 done. Update `handover-telemetry.md` and
       `handover-agent-gov.md` to point at the baseline run. Commit.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
+- [x] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
       Paste the output under Proof.
-- [ ] Move this plan to `completed/`, and commit.
+- [x] Move this plan to `completed/`, and commit.
 
 ## Risks
 
@@ -182,6 +182,10 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
     `agent_id`. They sum to the Prometheus total exactly.
   - The owner opened the Build telemetry dashboard on run `e2e-check` and confirmed it
     shows the subagent's cost under its phase.
+- **The full checks after the reopening (2026-12-11):** the verifier ran `echo
+  '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`, which
+  exited 0 with no output. Nothing under `app/` changed, so it ran no scripted session.
+  `.venv/bin/pytest -q` gave `590 passed, 1 deselected in 44.78s`.
 - **The full checks:** the verifier ran `echo '{"force": true}' |
   CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`, which exited 0 with no
   output, so ruff, ruff format, vulture, mypy and pytest all passed. No file under `app/`
