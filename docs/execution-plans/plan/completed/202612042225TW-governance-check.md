@@ -134,9 +134,9 @@ Reopened 2026-12-11 for the owner's review of the first report (decisions 15 and
       and follow the skill's steps to rewrite `docs/execution-plans/governance-check.md`.
       Expected: the three evidence `FAIL`s pass, the 11 weakenings remain and are marked
       accepted, and no Known gaps note names `project_governance.md`. Commit.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
+- [x] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
       Paste the output under Proof.
-- [ ] Move this plan to `completed/`, delete the handover, and commit.
+- [x] Move this plan to `completed/`, delete the handover, and commit.
 - [ ] Owner: push `feature/governance-check`, and review the ledger and spec diffs in
       the PR.
 
@@ -229,6 +229,12 @@ was unchanged apart from the report the skill writes.
   because this branch's `37a1e63` changed it after `chore/main-backup`'s tip. This is
   expected, and no finding depends on it.
 - `docs/execution-plans/governance-check.md` is rewritten from this run.
+
+**Checks (reopening, 2026-12-11, verifier subagent).**
+`echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh` exited
+0 with no output. No `app/` file changed, so no scripted session ran.
+`.venv/bin/python -m pytest -p no:cacheprovider tests/governance/test_check_governance.py -q`:
+`61 passed in 2.65s`.
 
 ## Decisions
 
