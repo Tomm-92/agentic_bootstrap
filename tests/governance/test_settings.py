@@ -10,6 +10,8 @@ import pytest
 import yaml
 
 PROJECT = Path(__file__).parent.parent.parent
+HOOKS = Path(os.environ.get('HOOKS_DIR', '.claude/hooks'))
+HOOKS = HOOKS if HOOKS.is_absolute() else PROJECT / HOOKS
 SETTINGS = json.loads(
   Path(os.environ.get('SETTINGS_PATH', PROJECT / '.claude/settings.json')).read_text()
 )
@@ -115,13 +117,31 @@ def test_governance_hooks_are_wired():
   assert any('branch_guard.sh' in c for c in _matched('PreToolUse', 'Bash'))
 
 
+def test_build_phase_hook_is_wired():
+  assert any('build_phase.sh' in c for c in _commands('SubagentStop'))
+
+
+@pytest.mark.parametrize(
+  'rule', ['Bash(*build_session.sh design*)', 'Bash(*build_session.sh build*)']
+)
+def test_the_build_telemetry_launcher_asks_first(rule):
+  assert rule in SETTINGS['permissions']['ask']
+
+
+def test_settings_turn_no_telemetry_on():
+  # Claude Code ignores exporter variables here, and the launcher owns them (spec 202612042212TW).
+  env = SETTINGS.get('env', {})
+  assert not [k for k in env if k.startswith('OTEL_') or k == 'CLAUDE_CODE_ENABLE_TELEMETRY']
+
+
 def test_every_hook_script_exists():
   commands = [c for event in SETTINGS['hooks'] for c in _commands(event)]
   assert commands
   for command in commands:
     name = re.fullmatch(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/(\S+\.sh)', command)
     assert name, command
-    assert (PROJECT / '.claude/hooks' / name[1]).exists(), command
+    # The proposal holds only the hooks it changes; the rest stay live once it's applied.
+    assert any((d / name[1]).exists() for d in (HOOKS, PROJECT / '.claude/hooks')), command
 
 
 def test_retention_matches_retention_days():
