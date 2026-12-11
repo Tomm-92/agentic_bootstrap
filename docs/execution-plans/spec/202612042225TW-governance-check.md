@@ -166,9 +166,11 @@ The intent's open questions are settled as it recommends:
     - **`by` text.** For each active control whose script checks passed, does its
       `by` text still describe what the cited enforcer does? The skill reads only the
       part of the file that implements it.
-    - **Known gaps.** For each entry in "Known gaps" in `project_governance.md` and
-      each row in `docs/bootstrapper_tech_debt_tracker.md`, is it still accurate? An
-      entry closed by a later change counts as stale.
+    - **Known gaps.** For each row in `docs/bootstrapper_tech_debt_tracker.md`, is it
+      still accurate? A row closed by a later change counts as stale. "Known gaps" in
+      `project_governance.md` isn't checked: it is the bootstrap's seed list for the
+      tracker, so its entries close by design. (Owner decision, 2026-12-08, applied
+      when plan 202612042225TW reopened on 2026-12-11.)
     - **Catalogue drift.** For each difference between the doc catalogue and
       `rules.yaml` beyond status moves and added rules, say whether it is an
       owner-applied amendment, using `git log` on `governance/rules.yaml`.

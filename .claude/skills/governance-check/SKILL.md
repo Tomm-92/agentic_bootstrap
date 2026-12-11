@@ -49,10 +49,10 @@ Never change them. The checks below are judgement, so mark each one `ND`.
    `governance/rules.yaml` still describe what its enforcer does? Read only the lines
    that implement it, found with grep. Report only mismatches, and say how many you
    checked.
-4. **Known gaps.** For each entry under "Known gaps" in
-   `docs/bootstrap-implementation/project_governance.md`, and each row in
-   `docs/bootstrapper_tech_debt_tracker.md`, is it still accurate? An entry a later
-   change closed is stale.
+4. **Known gaps.** For each row in `docs/bootstrapper_tech_debt_tracker.md`, is it
+   still accurate? A row a later change closed is stale. Don't check "Known gaps" in
+   `project_governance.md`: it is the bootstrap's seed list for the tracker, so its
+   entries close by design.
 5. **Catalogue drift.** Compare the "Rule catalogue" block in
    `docs/bootstrap-implementation/project_governance.md` with `governance/rules.yaml`.
    For each difference other than a status move or an added rule, say whether
