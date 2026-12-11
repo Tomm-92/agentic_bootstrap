@@ -1,17 +1,19 @@
 # Governance check report
 
-- **Date:** 2026-12-05
-- **Branch and commit:** `feature/governance-check` at `a85d5dd`
+- **Date:** 2026-12-11
+- **Branch and commit:** `feature/governance-check` at `32068a9`
 - **Governance hash:** `9c99874943468e8e866131985c3c80a664702b7c`
 - **Command:** `.venv/bin/python -m scripts.check_governance --history chore/main-backup`,
   exit code 1
 - **Baseline:** `286c30a` Merge pull request #4 (the arming merge). **History:**
   `chore/main-backup`
-- **Counts:** 39 active controls: 31 pass, 3 fail, 5 can't check. 14 findings: 0
-  critical, 1 high, 10 medium, 3 low.
+- **Counts:** 39 active controls: 34 pass, 0 fail, 5 can't check. 11 findings: 0
+  critical, 1 high, 10 medium, 0 low.
 
-No control is broken or switched off. The three failures are stale ledger citations,
-and the eleven weakenings are changes the owner approved.
+No control is broken or switched off. The three stale ledger citations from the last
+run are fixed. The eleven findings are weakenings the owner reviewed and accepted on
+2026-12-08 (plan 202612042225TW, decision 15). They keep reporting because the owner
+chose to keep the arming baseline.
 
 ## Controls
 
@@ -27,7 +29,7 @@ and the eleven weakenings are changes the owner approved.
 | GOV-003 | tests/governance/test_rules.py (S03) | pass | pass | pass | pass |
 | GOV-004 | AGENTS.md instruction (S03) | pass | pass | pass | pass |
 | GOV-004 | .githooks/commit-msg (S04) | pass | pass | pass | pass |
-| GOV-004 | governance workflow trailer check (S05) | pass | **fail** | pass | pass |
+| GOV-004 | governance workflow trailer check (S05) | pass | pass | pass | pass |
 | GOV-005 | governance layer fails closed at startup and halts on hash change (S06) | pass | pass | pass | pass |
 | GOV-006 | UserPromptSubmit hook restates the hash and plan and blocks on a hash change (S04) | pass | pass | pass | pass |
 | GOV-006 | AGENTS.md instruction to start a new session per plan (S03) | pass | pass | pass | pass |
@@ -43,10 +45,10 @@ and the eleven weakenings are changes the owner approved.
 | EVID-001 | durable session log with compaction off (S06) | pass | pass | pass | pass |
 | SEC-001 | Claude Code permission deny on .env | pass | pass | pass | pass |
 | SEC-001 | .gitignore | pass | pass | pass | pass |
-| SEC-002 | gitleaks in the governance workflow (S05) | pass | **fail** | pass | pass |
+| SEC-002 | gitleaks in the governance workflow (S05) | pass | pass | pass | pass |
 | DATA-001 | test that collector exporters match the allowlist (S08) | pass | pass | pass | pass |
 | DEP-001 | owner review of dependency manifests | can't check | pass | can't check | pass |
-| DEP-001 | vulnerability audit and osv-scanner (S05, A02) | pass | **fail** | pass | pass |
+| DEP-001 | vulnerability audit and osv-scanner (S05, A02) | pass | pass | pass | pass |
 | COST-001 | coding agent asks before paid-model runs | can't check | pass | can't check | pass |
 | COST-001 | Claude Code permission ask on paid-model commands (S04) | pass | pass | pass | pass |
 | COST-001 | unit-test fixture refuses network connections | pass | pass | pass | pass |
@@ -60,7 +62,9 @@ and the eleven weakenings are changes the owner approved.
 ## Findings
 
 Most severe first. The severity, finding and history are the script's, unchanged.
-**Defensible?** and **Worth fixing?** are judgement (ND).
+**Defensible?** and **Worth fixing?** are judgement (ND). The owner accepted every
+finding below with no change in the review of 2026-12-08 (plan 202612042225TW,
+decision 15).
 
 | Severity | Finding | Behind it | Defensible? (ND) | Worth fixing? (ND) |
 | --- | --- | --- | --- | --- |
@@ -69,28 +73,20 @@ Most severe first. The severity, finding and history are the script's, unchanged
 | medium | Tools `roll_agent`, `prime_agent`, `roll_die` and `check_prime` added at tier `free` (four findings) | 31dd2e6 apply the tools.yaml proposal (plan 202612042114TW, PR #16) | **defensible.** An owner-applied proposal for the multi-agent example. The tools have no paths or targets. | no |
 | medium | `models.yaml`: use `coding-agent` added to `claude-haiku-5-5` | db9671b apply the proposals (plan 0028, PR #11) | **defensible.** Plan 0028, spec requirement 19: the coding-agent evals' model. | no |
 | medium | `settings.json` lost the deny and `denyWrite` entries for `docs/governance_implementation.md` and `docs/agent_governance_implementation.md` (four findings) | b1f8e55 Apply proposal 0020 (plan 0020, PR #8) | **defensible.** Plan 0020 moved both docs to `docs/bootstrap-implementation/`. The new paths have both entries, and the protected-path checks pass. | no |
-| low | The Evidence cells of GOV-004 CI, SEC-002 gitleaks and DEP-001 audit cite `proposals/0001/.github/workflows/governance.yml`, which doesn't exist (three findings) | 272aafe, 0ed31ba, 9b6f40e (plan 0001, PR #4) | **not defensible.** True when written. Nothing updated the cells when proposal 0001 was applied and its folder deleted. | **yes.** A cheap owner edit, and EVID-001 evidence should be checkable. |
 
 ## Judgement checks (ND)
 
-- **`by` text:** all 31 passing controls' enforcers still match their `by` text.
-  OBS-001's in-memory span exporter is in `tests/unittests/conftest.py`.
-- **Catalogue drift:** none. The doc catalogue differs from `governance/rules.yaml`
-  only by status moves and the added GOV-007. Proposal 0027 amended both together.
+- **`by` text:** all 34 passing controls' enforcers still match their `by` text.
+  Since the last run (`a85d5dd`), no hook, settings file, workflow, script, test or
+  `governance/` file has changed.
+- **Catalogue drift:** none. `governance/rules.yaml` and `project_governance.md`
+  haven't changed since the last run. The doc catalogue differs from `rules.yaml` only
+  by status moves and the added GOV-007, and proposal 0027 amended both together.
 - **Doc drift:** no finding names `project_governance.md`.
-- **Known gaps, stale:** five rows in `project_governance.md` describe gaps that
-  arming has since closed:
-  - deny rules don't stop scripts: the sandbox is now active;
-  - the plan check doesn't check scope: SCOPE-002's hook is now active;
-  - commit trailers are instructions: `commit-msg` and `core.hooksPath` are now
-    active;
-  - all runtime rules are planned: nine runtime controls are now active;
-  - the sandbox can't be proven inside the run: the owner confirmed it on 2026-11-11.
-- **Known gaps, unclear:** the doc's `branch_guard.sh` row says a write to
-  `.git/config` can repoint `core.hooksPath`. The first row of
-  `docs/bootstrapper_tech_debt_tracker.md` says the sandbox already refuses that write.
-  The check is read-only, so it didn't test which is right.
-- **Tracker:** the seven rows in `docs/bootstrapper_tech_debt_tracker.md` still hold.
+- **Known gaps:** all seven rows in `docs/bootstrapper_tech_debt_tracker.md` still
+  hold. A probe on 2026-12-11 confirmed the first row's claim that the sandbox refuses
+  writes to `.git/config`: from the Bash sandbox, `git config --local governance.probe 1`
+  failed with "could not lock config file .git/config: Operation not permitted".
 
 ## Can't check
 
@@ -125,19 +121,16 @@ attempts in "After the run" step 3 of `docs/bootstrap-implementation/project_gov
 
 ## Files the history doesn't cover
 
-None.
+- `docs/records/governance_activation.md`: this branch changed it in `37a1e63` (the
+  three Evidence cells), after `chore/main-backup`'s tip. This is expected. It stops
+  showing once the history ref includes that commit, and no finding depends on it.
 
 ## Owner actions
 
-1. Correct the three stale ledger Evidence cells in
-   `docs/records/governance_activation.md` to cite `.github/workflows/governance.yml`.
-2. Decide how to stop the eleven defensible weakenings reporting on every run. One
-   option is `--since ae37605`, the PR #16 merge. The other is to keep the arming
-   baseline and accept them.
-3. Decide whether to refresh the five stale "Known gaps" rows in
-   `project_governance.md` through a proposal.
-4. Settle the `.git/config` question, then correct the doc row or the tracker row.
-5. Keep `chore/main-backup` for as long as `--history` needs it.
+1. Review the ledger diff in the pull request. Only the three Evidence cells change;
+   they now cite `.github/workflows/governance.yml`.
+2. Review the amended spec requirement 11 in the pull request.
+3. Keep `chore/main-backup` for as long as `--history` needs it.
 
 ## Script output
 
@@ -154,7 +147,7 @@ CAN'T CHECK GOV-002 "owner review": implemented can't check, evidence pass, enfo
 PASS        GOV-003 "tests/governance/test_rules.py (S03)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        GOV-004 "AGENTS.md instruction (S03)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        GOV-004 ".githooks/commit-msg (S04)": implemented pass, evidence pass, enforced pass, not weakened pass
-FAIL        GOV-004 "governance workflow trailer check (S05)": implemented pass, evidence fail, enforced pass, not weakened pass
+PASS        GOV-004 "governance workflow trailer check (S05)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        GOV-005 "governance layer fails closed at startup and halts on hash change (S06)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        GOV-006 "UserPromptSubmit hook restates the hash and plan and blocks on a hash change (S04)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        GOV-006 "AGENTS.md instruction to start a new session per plan (S03)": implemented pass, evidence pass, enforced pass, not weakened pass
@@ -170,10 +163,10 @@ PASS        EVID-001 "Governance and Plan trailers enforced by commit-msg (S04)"
 PASS        EVID-001 "durable session log with compaction off (S06)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        SEC-001 "Claude Code permission deny on .env": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        SEC-001 ".gitignore": implemented pass, evidence pass, enforced pass, not weakened pass
-FAIL        SEC-002 "gitleaks in the governance workflow (S05)": implemented pass, evidence fail, enforced pass, not weakened pass
+PASS        SEC-002 "gitleaks in the governance workflow (S05)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        DATA-001 "test that collector exporters match the allowlist (S08)": implemented pass, evidence pass, enforced pass, not weakened pass
 CAN'T CHECK DEP-001 "owner review of dependency manifests": implemented can't check, evidence pass, enforced can't check, not weakened pass
-FAIL        DEP-001 "vulnerability audit and osv-scanner (S05, A02)": implemented pass, evidence fail, enforced pass, not weakened pass
+PASS        DEP-001 "vulnerability audit and osv-scanner (S05, A02)": implemented pass, evidence pass, enforced pass, not weakened pass
 CAN'T CHECK COST-001 "coding agent asks before paid-model runs": implemented can't check, evidence pass, enforced can't check, not weakened pass
 PASS        COST-001 "Claude Code permission ask on paid-model commands (S04)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        COST-001 "unit-test fixture refuses network connections": implemented pass, evidence pass, enforced pass, not weakened pass
@@ -184,7 +177,7 @@ PASS        FS-001 "before-tool path check (S07)": implemented pass, evidence pa
 PASS        OBS-001 "in-memory span exporter test (S08)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        QUAL-001 "test that every score above 1 links to an existing file or test (S09)": implemented pass, evidence pass, enforced pass, not weakened pass
 
-Findings, most severe first (14):
+Findings, most severe first (11):
 FAIL high EVID-001 "evidence review each sprint (S09)" [weakened]: the control was removed since baseline 286c30a
   reason: EVID-001 (deny, safety) still has D control "Governance and Plan trailers enforced by commit-msg (S04)", but one layer of "Evidence is retained and attributable for retention_days, and is never summarised away" is down
   history: b79ba19 Apply proposal 0027; Plan: 0027, docs/execution-plans/plan/completed/0027-evid-001-fit-review.md; merged by 45e13a6 Merge pull request #9 from Tomm-92/agent-governance-rerun
@@ -219,21 +212,6 @@ FAIL medium - [weakened]: .claude/settings.json: no longer true since baseline 2
 FAIL medium - [weakened]: .claude/settings.json: no longer true since baseline 286c30a: sandbox denyWrite has ./docs/agent_governance_implementation.md
   reason: it relaxes a control without changing a rule
   history: b1f8e55 Apply proposal 0020; Plan: 0020, docs/execution-plans/plan/completed/0020-docs-reorg.md; merged by 41be8b5 Merge pull request #8 from Tomm-92/ai_sdlc
-FAIL low GOV-004 "governance workflow trailer check (S05)" [evidence]: cites proposals/0001/.github/workflows/governance.yml, which does not exist
-  reason: the ledger is stale, but the control's wiring checks pass
-  history: 9b6f40e Activate the CI and git hook controls; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-  history: 0ed31ba Add the arm script and fold the owner actions into it; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-  history: 272aafe Stage 5: CI governance workflows, advisory; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-FAIL low SEC-002 "gitleaks in the governance workflow (S05)" [evidence]: cites proposals/0001/.github/workflows/governance.yml, which does not exist
-  reason: the ledger is stale, but the control's wiring checks pass
-  history: 9b6f40e Activate the CI and git hook controls; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-  history: 0ed31ba Add the arm script and fold the owner actions into it; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-  history: 272aafe Stage 5: CI governance workflows, advisory; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-FAIL low DEP-001 "vulnerability audit and osv-scanner (S05, A02)" [evidence]: cites proposals/0001/.github/workflows/governance.yml, which does not exist
-  reason: the ledger is stale, but the control's wiring checks pass
-  history: 9b6f40e Activate the CI and git hook controls; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-  history: 0ed31ba Add the arm script and fold the owner actions into it; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
-  history: 272aafe Stage 5: CI governance workflows, advisory; Plan: 0001, docs/execution-plans/plan/completed/0001-bootstrap.md; merged by 286c30a Merge pull request #4 from Tomm-92/governance_implementation
 
 Can't check (6):
 CAN'T CHECK GOV-002 'owner review': why: A human act: the owner reviews each pull request before merging it. Settle: The owner confirms every merge to main came through a reviewed pull request (git log --first-parent main).
@@ -250,5 +228,5 @@ VER-001 (deny): no active D control. Planned: verify gate blocks delivery (A02, 
 REV-001 (deny): no active D control. Planned: test that reviewer and executor model IDs differ (A03)
 
 Files the history doesn't cover:
-none
+docs/records/governance_activation.md
 ```

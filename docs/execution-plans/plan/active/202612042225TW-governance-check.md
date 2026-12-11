@@ -130,7 +130,7 @@ Reopened 2026-12-11 for the owner's review of the first report (decisions 15 and
       stands. If it succeeds, run `git config --local --unset governance.probe`
       straight away, correct the tracker row and add an owner action. Record the result
       under Proof. Commit any tracker change.
-- [ ] Rerun `.venv/bin/python -m scripts.check_governance --history chore/main-backup`
+- [x] Rerun `.venv/bin/python -m scripts.check_governance --history chore/main-backup`
       and follow the skill's steps to rewrite `docs/execution-plans/governance-check.md`.
       Expected: the three evidence `FAIL`s pass, the 11 weakenings remain and are marked
       accepted, and no Known gaps note names `project_governance.md`. Commit.
@@ -215,6 +215,20 @@ Two runs over the same tree gave byte-identical output.
 `git config --local --get governance.probe` then found nothing. The sandbox refuses
 writes to `.git/config`, so the tracker's first row is accurate and stays unchanged.
 No owner action on `denyWrite` is needed.
+
+**Rerun (reopening, 2026-12-11)** at `32068a9`, same command. Exit 1; `git status`
+was unchanged apart from the report the skill writes.
+
+- 39 active controls: 34 `PASS`, 0 `FAIL`, 5 `CAN'T CHECK`. The three evidence
+  `FAIL`s now pass.
+- 11 findings, all weakenings the owner accepted in decision 15, each marked
+  defensible in the report.
+- The Known gaps check read only the tracker. All seven rows hold, and no note names
+  `project_governance.md`.
+- New: "Files the history doesn't cover" lists `docs/records/governance_activation.md`,
+  because this branch's `37a1e63` changed it after `chore/main-backup`'s tip. This is
+  expected, and no finding depends on it.
+- `docs/execution-plans/governance-check.md` is rewritten from this run.
 
 ## Decisions
 
