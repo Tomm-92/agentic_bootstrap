@@ -49,9 +49,12 @@ The work is split into two changes, in this order:
 | Item | Path | State |
 | --- | --- | --- |
 | Intent | `docs/execution-plans/intent/202612042212TW-build-telemetry.md` | **Accepted** by Tom Wilkinson, 2026-12-04 |
-| Spec | `docs/execution-plans/spec/202612042212TW-build-telemetry.md` | **Draft**: gate narrowed and explicit `Phase:` labels added 2026-12-08; awaiting owner re-acceptance |
-| Plan | `docs/execution-plans/plan/completed/202612042212TW-build-telemetry.md` | **Completed** 2026-12-08. Proposal applied in 6b880eb. The end-to-end check (requirement 18) is deferred to the owner: plan Owner actions 2-4, then handover step 6 |
-| Branch | `governance/build-telemetry`, from `main`, created 2026-12-08 | Intent, spec, plan and build committed |
+| Spec | `docs/execution-plans/spec/202612042212TW-build-telemetry.md` | **Accepted** 2026-12-08, after the gate was narrowed and explicit `Phase:` labels added |
+| Plan | `docs/execution-plans/plan/completed/202612042212TW-build-telemetry.md` | **Completed** 2026-12-08. Proposal applied in 6b880eb. Reopened 2026-12-11 to record the owner's end-to-end check (requirement 18), which passed, and completed again |
+| Branch | `governance/build-telemetry`, from `main`, created 2026-12-08 | Pushed; not merged into `main`. Intent, spec, plan, build and the end-to-end results committed |
+
+Steps 1 to 5 below, and step 6 up to the end-to-end check, are done. Pick up at step
+6's baseline run.
 
 Other untracked files on `main` that don't belong to this work:
 `docs/execution-plans/intent/202612042225TW-governance-check.md` and
@@ -155,6 +158,15 @@ unless the owner wants it.
      branch) or kept. The skill's run must start from the same pre-build state.
    - One run each is noisy. Trust only large differences, such as a phase costing
      twice as much.
+   - A `Phase:` label counts only in the subagent's own prompt, which the orchestrator
+     writes (plan 202612042212TW decision 10). `agent_governance.md` doesn't ask for
+     one, so the baseline's subagents are labelled by the first part ID their prompt
+     cites, else their agent type. That suits the phase-by-control order. Want other
+     labels? Tell the orchestrator to begin each subagent prompt with `Phase: <label>`,
+     and give the skill's run the same instruction.
+   - Before starting, check that no other project's telemetry stack holds the ports.
+     The `agentic_tools_v2` project's stack uses the same ones, and the launcher's
+     collector probe can't tell the two apart.
 7. **Then** draft the intent for the agent-builder skill (`/intent`), using the
    baseline's dashboard. Notes from spec `202612042212TW`, which inform the design but
    don't constrain it:

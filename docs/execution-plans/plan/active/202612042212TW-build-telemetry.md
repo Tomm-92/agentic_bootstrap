@@ -118,7 +118,7 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 - [x] Move this plan to `completed/`.
 - [x] Reopened 2026-12-11, after the owner ran the end-to-end check (Owner actions 2
       to 4). Move this plan back to `active/`. Commit.
-- [ ] Record requirement 18's results under Proof, and the `Phase:` finding as
+- [x] Record requirement 18's results under Proof, and the `Phase:` finding as
       decision 10. Mark Owner actions 2 to 4 done. Update `handover-telemetry.md` and
       `handover-agent-gov.md` to point at the baseline run. Commit.
 - [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
@@ -159,7 +159,29 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
   byte for byte (`cmp`), and `build_phase.sh` is executable. With decision 3's skips
   removed (5290afb), `.venv/bin/pytest -q` gave `590 passed, 1 deselected in 46.25s`
   against the live files.
-- **Requirement 18, the end-to-end check:** `deferred` to the owner (Owner actions 3).
+- **Requirement 18, the end-to-end check:** passed 2026-12-11. The owner ran
+  `scripts/build_session.sh build e2e-check` against this repo's stack, with one
+  Explore subagent, and ran the queries below from their terminal, because the sandbox
+  refuses connections to `127.0.0.1`. The first attempt measured nothing: the
+  `agentic_tools_v2` project's own stack held every port, so the owner stopped it.
+  - `runs.jsonl`: `{"run":"e2e-check","session":"build"}`. `phases.jsonl`: one record,
+    `agent_id` `ac87ea6fe644c9c15`, `agent_type` and `phase` `Explore`,
+    `duration_ms` 20212 (decision 10 explains the phase).
+  - Prometheus `target_info`: `{job: "claude-code", instance: null, build_run:
+    "e2e-check", build_session: "build"}`.
+  - Concern 2 holds: Prometheus has `claude_code_cost_usage_USD_total` and
+    `claude_code_token_usage_tokens_total`, plus `claude_code_active_time_seconds_total`
+    and `claude_code_session_count_total`. The dashboard's run-total query, joined on
+    `target_info`, gave `0.4980876`.
+  - Loki `service_name` values: `build-phase` and `claude-code`. The `build-phase`
+    stream for `ac87ea6fe644c9c15` has `agent_id`, `agent_type`, `phase`,
+    `duration_ms`, `session_id`, `started` and `time` as fields.
+  - Concern 4 holds: the dashboard's cost query shape, `sum by (agent_id)` over
+    `api_request` events filtered on `build_run="e2e-check"` and unwrapping `cost_usd`,
+    gave `0.2029302` for `ac87ea6fe644c9c15` and `0.2951574` for events with no
+    `agent_id`. They sum to the Prometheus total exactly.
+  - The owner opened the Build telemetry dashboard on run `e2e-check` and confirmed it
+    shows the subagent's cost under its phase.
 - **The full checks:** the verifier ran `echo '{"force": true}' |
   CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`, which exited 0 with no
   output, so ruff, ruff format, vulture, mypy and pytest all passed. No file under `app/`
@@ -220,18 +242,25 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
    resource attributes here, so `build_run` is only on `target_info`, and the
    `build.run` variable reads its values from there. Loki keeps `build.run` and
    `agent_id` as structured metadata, which the panels filter on.
+10. **A `Phase:` label must be in the subagent's own prompt.** In the end-to-end check,
+    the owner's prompt to the main session began `Phase: e2e-check.`, but the main
+    agent wrote Explore a fresh prompt without it, so the hook fell back to the agent
+    type, as designed. `agent_governance.md` doesn't ask for `Phase:` lines, so a
+    baseline run labels phases by the first part ID in each subagent prompt, else the
+    agent type. No code changes: the note goes in `handover-agent-gov.md` step 6.
 
 ## Owner actions
 
 1. Done in 6b880eb. Review `proposals/202612042212TW/`, then apply it on this branch:
    `cp -R proposals/202612042212TW/. . && rm -rf proposals/202612042212TW`, and commit
    it with the trailers.
-2. Start the stack: `docker compose -f observability/compose.yaml up -d`.
-3. Requirement 18, deferred: in your terminal, start `scripts/build_session.sh build
+2. Done 2026-12-11. Start the stack: `docker compose -f observability/compose.yaml up -d`.
+3. Done 2026-12-11, results under Proof. Requirement 18: in your terminal, start `scripts/build_session.sh build
    e2e-check`, run one short manual session that starts one subagent, then confirm:
    - Loki has its `api_request` events with `agent_id`
    - Loki has a `build-phase` record with the same `agent_id`
    - the build dashboard shows its cost under its phase
    - the Prometheus metric names match the dashboard's (concern 2)
-4. Check that `~/.claude/settings.json` sets no `OTEL_LOG_*` in `env` (concern 8).
+4. Done 2026-12-11: `~/.claude/settings.json` sets no `OTEL_LOG_*` in `env`, and there
+   is no `~/.claude/settings.local.json` (concern 8).
 5. Then the baseline run, under handover step 6.

@@ -1,12 +1,14 @@
 # Handover: build telemetry (plan 202612042212TW)
 
 Session ended 2026-12-08, under governance hash
-`9c99874943468e8e866131985c3c80a664702b7c`, which this work didn't change.
+`9c99874943468e8e866131985c3c80a664702b7c`, which this work didn't change. Updated
+2026-12-11, after the owner's end-to-end check passed. **The build-telemetry work is
+finished.**
 
 This file covers the build-telemetry work only. The wider goal, turning
 `agent_governance.md` into an agent-builder skill, is in
-[handover-agent-gov.md](handover-agent-gov.md). Steps 1 to 5 there are done, and its
-step 6 is where the owner picks up.
+[handover-agent-gov.md](handover-agent-gov.md). Pick up at its step 6, the baseline
+run.
 
 ## Where things stand
 
@@ -14,10 +16,10 @@ step 6 is where the owner picks up.
 | --- | --- | --- |
 | Intent | `docs/execution-plans/intent/202612042212TW-build-telemetry.md` | Accepted 2026-12-04 |
 | Spec | `docs/execution-plans/spec/202612042212TW-build-telemetry.md` | Accepted 2026-12-08, after two amendments (below) |
-| Plan | `docs/execution-plans/plan/completed/202612042212TW-build-telemetry.md` | Completed 2026-12-08 |
+| Plan | `docs/execution-plans/plan/completed/202612042212TW-build-telemetry.md` | Completed 2026-12-08. Reopened and completed again 2026-12-11 to record the end-to-end check |
 | Proposal | `proposals/202612042212TW/` | Applied by the owner in `6b880eb` and deleted |
-| Branch | `governance/build-telemetry`, from `main` | All commits made. **Not pushed, and no PR yet**: the owner does both |
-| End-to-end check | spec requirement 18 | **Deferred** to the owner |
+| Branch | `governance/build-telemetry`, from `main` | Pushed at `db12df4`. The 2026-12-11 commits aren't pushed yet. Not merged into `main` |
+| End-to-end check | spec requirement 18 | **Passed** 2026-12-11. Results in the plan's Proof |
 
 No plan is active. With the decision 3 skips removed, `.venv/bin/pytest -q` gives
 `590 passed, 1 deselected` against the live files. Ruff, vulture and mypy are clean.
@@ -81,40 +83,31 @@ Read from the installed binary and from this session's own subagent transcript:
   `~/.claude/settings.local.json`. So spec concern 8 (`OTEL_LOG_*` in user settings)
   doesn't apply now.
 
-Still unconfirmed until the end-to-end check:
+Confirmed on the wire by the end-to-end check, 2026-12-11:
 
 - the Prometheus metric names `claude_code_cost_usage_USD_total` and
   `claude_code_token_usage_tokens_total` (concern 2)
 - the Grafana joins and the Loki field names (concern 4)
+- `agent_id` on subagent `api_request` events, matching the phase record's
 
 ## Next steps
 
-1. **The owner pushes and opens the PR**, from the main checkout:
-   `git push -u origin governance/build-telemetry`, then `gh pr create --base main`.
-   A PR description was drafted in the session's last messages.
-2. **The owner runs the end-to-end check** (plan Owner actions 2 and 3):
-   - Start the stack: `docker compose -f observability/compose.yaml up -d`.
-   - Run `scripts/build_session.sh build e2e-check`, and start one subagent.
-   - In Loki, check for `api_request` events with `agent_id`, and a `build-phase`
-     record with the same `agent_id`.
-   - Check that the Build telemetry dashboard shows its cost under its phase.
-   - Check that the Prometheus metric names match the dashboard's queries.
-3. **If the dashboard is wrong**, a new session fixes `build.json` as a small plan.
-   Name the plan `fix/…`, and cite this spec's concerns 2 and 4. The dashboard isn't
-   protected, so no proposal is needed.
-4. **Then the baseline run**, under handover-agent-gov.md step 6. After that comes
-   step 7: the intent for the agent-builder skill.
+1. Done: the branch was pushed at `db12df4`. **The owner pushes the 2026-12-11
+   commits**, and opens the PR if there isn't one: `gh pr create --base main`.
+2. Done 2026-12-11: the end-to-end check passed, so no dashboard fix is needed.
+3. **Next, the baseline run**, under handover-agent-gov.md step 6. That step now also
+   covers where `Phase:` labels must go, and other projects' stacks holding the ports.
+   After that comes step 7: the intent for the agent-builder skill.
 
 ## Watch out for
 
-- **There are two worktrees.**
-  - `/Users/thomaswilkinson/Projects/agentic_bootstrap` is on
-    `governance/build-telemetry`.
-  - `/Users/thomaswilkinson/Projects/agentic_bootstrap-findings` is on
-    `fix/governance-check-findings`.
-
-  Check which one a terminal is in before running git commands. An apply was run once
-  in the wrong one, harmlessly.
+- **Another project's stack can hold the ports.** The `agentic_tools_v2` project runs
+  its own telemetry stack, as compose project `observability`, on the same ports. When
+  it's up, this stack can't start, and the launcher's collector probe passes against
+  the wrong collector. Stop it first: `docker compose -p observability down`.
+- **The sandbox can't reach the stack.** It refuses connections to `127.0.0.1`, so an
+  agent can read `output/build-telemetry/` but the owner runs the Prometheus and Loki
+  queries. The plan's Proof lists the ones the end-to-end check used.
 - **`feature/governance-check` isn't merged into `main`.** Its skill file,
   `.claude/skills/governance-check/SKILL.md`, can be left untracked after switching
   branches, because the sandbox can't delete it. On this branch, that fails
