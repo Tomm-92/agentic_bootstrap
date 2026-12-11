@@ -116,6 +116,14 @@ the hash stays `9c99874…` and no session break is needed (GOV-006).
 - [x] After the apply commit: remove the decision 3 skips in one commit, run the
       checks against the live files, and delete nothing else.
 - [x] Move this plan to `completed/`.
+- [x] Reopened 2026-12-11, after the owner ran the end-to-end check (Owner actions 2
+      to 4). Move this plan back to `active/`. Commit.
+- [ ] Record requirement 18's results under Proof, and the `Phase:` finding as
+      decision 10. Mark Owner actions 2 to 4 done. Update `handover-telemetry.md` and
+      `handover-agent-gov.md` to point at the baseline run. Commit.
+- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
+      Paste the output under Proof.
+- [ ] Move this plan to `completed/`, and commit.
 
 ## Risks
 
