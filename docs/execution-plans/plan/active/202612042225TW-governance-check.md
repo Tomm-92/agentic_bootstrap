@@ -125,7 +125,7 @@ Reopened 2026-12-11 for the owner's review of the first report (decisions 15 and
       Commit.
 - [x] Correct the three ledger Evidence cells. Commit.
 - [x] Narrow the skill's Known gaps step and spec requirement 11. Commit.
-- [ ] Probe `.git/config` from the sandbox:
+- [x] Probe `.git/config` from the sandbox:
       `git config --local governance.probe 1`. If it is refused, the tracker row
       stands. If it succeeds, run `git config --local --unset governance.probe`
       straight away, correct the tracker row and add an owner action. Record the result
@@ -208,6 +208,13 @@ Two runs over the same tree gave byte-identical output.
   already refuses those writes. The check is read-only, so it didn't test which is
   true.
 - The 7 tracker rows still hold.
+
+**`.git/config` probe (reopening, 2026-12-11).** From the Bash sandbox,
+`git config --local governance.probe 1` exited 255 with
+`error: could not lock config file .git/config: Operation not permitted`, and
+`git config --local --get governance.probe` then found nothing. The sandbox refuses
+writes to `.git/config`, so the tracker's first row is accurate and stays unchanged.
+No owner action on `denyWrite` is needed.
 
 ## Decisions
 
@@ -303,8 +310,5 @@ Spec gaps found while planning, resolved here:
 ## Owner actions
 
 - Review the ledger diff: only the three Evidence cells should change.
-- If the probe shows the sandbox allows writes to `.git/config`: decide whether to add
-  `./.git/config` to `denyWrite` in `.claude/settings.json`. That is a protected path,
-  so it needs its own `governance/` plan and a proposal.
 - Push `feature/governance-check` when the reopening completes.
 - Keep `chore/main-backup` for as long as `--history` needs it.
