@@ -21,7 +21,7 @@ from google.genai import types
 from joserfc import jwt
 from joserfc.errors import InvalidKeyIdError, JoseError
 from joserfc.jwk import KeySet
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import URL
 
 from . import agent
@@ -120,7 +120,8 @@ Caller = Annotated[str, Depends(caller)]
 
 
 class Message(BaseModel):
-  text: str
+  # The budget never refuses a session's first call, so this bounds what that call can spend.
+  text: str = Field(max_length=10_000)
 
 
 @api.get('/healthz')

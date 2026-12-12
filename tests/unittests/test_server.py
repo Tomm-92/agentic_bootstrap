@@ -136,7 +136,6 @@ def test_unreachable_issuer_is_fetched_at_most_once_a_minute(client, monkeypatch
   assert len(urls) == 1
 
 
-@pytest.mark.xfail(strict=True, reason='a message of any size reaches the model (COST-001)')
 def test_an_oversized_message_never_reaches_the_model(client, fake_llm):
   bearer = token()
   session_id = client.post('/sessions', headers=auth(bearer)).json()['id']
