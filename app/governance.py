@@ -53,6 +53,13 @@ def _git(repo: Path, *args: str) -> str:
 
 def governance_hash(repo: Path) -> str:
   """Returns the committed governance hash, or raises while governance is unusable."""
+  if not (repo / '.git').exists():
+    # An image has no .git: the build seals in the hash of the commit it archived.
+    sealed = repo / 'governance.sha'
+    sha = sealed.read_text().strip() if sealed.is_file() else ''
+    if not sha:
+      raise GovernanceError(f'{repo} has no .git and no sealed governance.sha')
+    return sha
   sha = _git(repo, 'rev-parse', '-q', '--verify', 'HEAD:governance')
   if _git(repo, 'status', '--porcelain', '--', 'governance'):
     raise GovernanceError(f'{repo}/governance has uncommitted changes')
@@ -92,9 +99,11 @@ class GovernancePlugin(BasePlugin):
     self.budget: int = _load(repo, 'thresholds.yaml')['session_token_budget']
     self.output_root = repo / _load(repo, 'profile.yaml')['product_agent']['output_root']
     self.tools: dict[str, dict[str, Any]] = _load(repo, 'tools.yaml')['tools']
+    # deployed_sinks receive data from the deployed agent (DATA-001); they are never tool targets.
     self.services = {
       service
-      for services in _load(repo, 'allowlists/services.yaml').values()
+      for key, services in _load(repo, 'allowlists/services.yaml').items()
+      if key != 'deployed_sinks'
       for service in services
     }
     runtime_rules = [

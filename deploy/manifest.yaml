@@ -1,0 +1,26 @@
+# The example agent's agentic_infra manifest, for clients/acme/agents/dice-prime.yaml.
+# No image_tag: scripts/package_agent.py adds it from HEAD and writes build/dice-prime.yaml.
+# Checked against the schema pinned in deploy/infra-contract.yaml.
+name: dice-prime
+image: dice-prime
+cpu: 256
+memory: 512
+port: 8080
+health_check: /healthz            # app/server.py: unauthenticated, no database call
+scaling:
+  min: 1
+  max: 2
+  cpu_target: 60
+env:
+  # Placeholder: replace with the baseline's oidc_issuer output in the infra PR.
+  OIDC_ISSUER: https://cognito-idp.eu-west-2.amazonaws.com/REPLACE-ME
+  OIDC_AUDIENCE: agents
+secrets:
+  - anthropic_api_key             # injected as ANTHROPIC_API_KEY
+capabilities:
+  - type: postgres_rw             # sessions (EVID-001): PG* env vars and secrets
+    target: agent-sessions
+egress:
+  - api.anthropic.com             # the model (governance/allowlists/services.yaml)
+  - cognito-idp.eu-west-2.amazonaws.com   # the issuer's signing keys
+data_classification: internal

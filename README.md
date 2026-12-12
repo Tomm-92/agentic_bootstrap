@@ -11,8 +11,9 @@ sub-agents, each seeing only its typed input. Each project replaces it with its 
 
 ## Getting started
 
-The bootstrap is built from four instruction files in `docs/`. The first three are
-already applied in every clone, so you only run the fourth:
+The bootstrap is built from five instruction files in `docs/`. The first three are
+already applied in every clone. You run the fourth to build your agent, and the fifth to
+deploy it:
 
 | Order | File | What it adds | In a fresh clone |
 | --- | --- | --- | --- |
@@ -20,10 +21,11 @@ already applied in every clone, so you only run the fourth:
 | 2 | `docs/bootstrap-implementation/codequality.md` | Lint, type and test gates | Done |
 | 3 | `docs/bootstrap-implementation/project_governance.md` | Every control that doesn't depend on the agent's purpose | Done |
 | 4 | `docs/bootstrap-implementation/agent_governance.md` | Tools, sandboxed verification, intent approval, independent review and evals for your agent | **You run this** |
+| 5 | `docs/bootstrap-implementation/agent_deployment.md` | A container image and an agentic_infra manifest for your agent | **You run this** |
 
 First set up your clone. Then run the example agent, or design your own in four more
 steps: know what your agent is for, check the prerequisites, run file 4, then apply
-what it proposes.
+what it proposes. Step 7 deploys it with file 5.
 
 ### 1. Set up your clone
 
@@ -170,6 +172,26 @@ Before your first release, also sign off `docs/records/security.md`, as item 7 o
 
 From then on, build your agent one change at a time, with one execution plan per
 session, as described in [How it works](#how-it-works).
+
+### 7. Deploy the agent
+
+`docs/bootstrap-implementation/agent_deployment.md` packages the agent for
+[agentic_infra](https://github.com/TMarshFSR/agentic_infra), which runs it on ECS
+Fargate. It produces two things:
+
+- an arm64 container image, built from your last commit, that serves the agent over HTTP
+  with OIDC bearer auth and keeps sessions in Postgres;
+- a manifest, for `clients/<client>/agents/<name>.yaml` in agentic_infra, checked against
+  the schema at the tag pinned in `deploy/infra-contract.yaml`.
+
+Start Claude Code at the repo root and say:
+
+> *"Run docs/bootstrap-implementation/agent_deployment.md."*
+
+The session can't use SSH or Docker, so it ends with a batch of commands for your
+terminal: fetch the schema, build, scan, then push to ECR and open the agentic_infra pull
+request. If your agent needs more than the pinned schema allows, the file explains how to
+ask for a contract change instead of working around it.
 
 ## Why a bootstrap repo
 
@@ -332,7 +354,7 @@ that plan's `scope_paths`. The product agent fails closed the same way at startu
 
 **Protected paths.** Agents can't edit `governance/`,
 `docs/bootstrap-implementation/project_governance.md`, `docs/bootstrap-implementation/agent_governance.md`,
-`.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`, `.github/`,
+`docs/bootstrap-implementation/agent_deployment.md`, `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`, `.github/`,
 `.githooks/`, the instruction files (`AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md` and
 `app/CLAUDE.md`), or the check config (`ruff.toml`, `pytest.ini` and `mypy.ini`).
 

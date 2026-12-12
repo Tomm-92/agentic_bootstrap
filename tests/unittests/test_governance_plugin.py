@@ -1,5 +1,7 @@
 """GOV-005, COST-001, MODEL-001 and EVID-001: the runtime governance layer, with no real model."""
 
+import shutil
+
 import pytest
 import yaml
 from anthropic.types import Message, TextBlock, Usage
@@ -36,6 +38,28 @@ def test_startup_fails_when_governance_is_dirty(governed_repo):
 
 def test_startup_reads_the_committed_hash(governed_repo):
   assert GovernancePlugin(governed_repo.path).sha == governance_hash(governed_repo.path)
+
+
+def _image(governed_repo):
+  """The repo as the image holds it: governance/ and no .git."""
+  sha = governance_hash(governed_repo.path)
+  shutil.rmtree(governed_repo.path / '.git')
+  return sha
+
+
+def test_image_reads_the_sealed_hash(governed_repo):
+  sha = _image(governed_repo)
+  (governed_repo.path / 'governance.sha').write_text(f'{sha}\n')
+  assert GovernancePlugin(governed_repo.path).sha == sha
+
+
+@pytest.mark.parametrize('sealed', [None, '', '\n'])
+def test_image_fails_closed_without_a_sealed_hash(governed_repo, sealed):
+  _image(governed_repo)
+  if sealed is not None:
+    (governed_repo.path / 'governance.sha').write_text(sealed)
+  with pytest.raises(GovernanceError, match='no sealed governance.sha'):
+    GovernancePlugin(governed_repo.path)
 
 
 async def _run_changing_governance_first(repo, change):
