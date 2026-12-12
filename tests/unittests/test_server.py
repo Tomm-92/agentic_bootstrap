@@ -54,6 +54,7 @@ def client(fetched):
   del fetched  # Requested for its patch.
   state = server.api.state
   state.issuer, state.audience, state.keys = ISSUER, 'agents', None
+  state.fetched_at = float('-inf')
   state.runner = Runner(app=agent.app, session_service=InMemorySessionService())
   return TestClient(server.api)
 
@@ -117,6 +118,33 @@ def test_unreachable_issuer_is_503(client, monkeypatch):
 
   monkeypatch.setattr(server, 'fetch_json', down)
   assert client.post('/sessions', headers=auth(token())).status_code == 503
+
+
+@pytest.mark.xfail(
+  strict=True, reason='with no keys cached, every request refetches from an unreachable issuer'
+)
+def test_unreachable_issuer_is_fetched_at_most_once_a_minute(client, monkeypatch):
+  urls = []
+
+  async def down(url):
+    urls.append(url)
+    raise httpx.ConnectError(url)
+
+  monkeypatch.setattr(server, 'fetch_json', down)
+  assert client.post('/sessions', headers=auth('garbage')).status_code == 503
+  assert client.post('/sessions', headers=auth(token())).status_code == 503
+  assert len(urls) == 1
+
+
+@pytest.mark.xfail(strict=True, reason='a message of any size reaches the model (COST-001)')
+def test_an_oversized_message_never_reaches_the_model(client, fake_llm):
+  bearer = token()
+  session_id = client.post('/sessions', headers=auth(bearer)).json()['id']
+  response = client.post(
+    f'/sessions/{session_id}/messages', headers=auth(bearer), json={'text': 'x' * 10_001}
+  )
+  assert response.status_code == 422
+  assert fake_llm.requests == []
 
 
 def test_session_belongs_to_the_token_sub(client, fake_llm, telemetry):
