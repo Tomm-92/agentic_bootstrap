@@ -55,6 +55,7 @@ async def lifespan(api: FastAPI) -> AsyncIterator[None]:
   api.state.issuer = os.environ['OIDC_ISSUER']
   api.state.audience = os.environ['OIDC_AUDIENCE']
   api.state.keys = None
+  api.state.fetched_at = float('-inf')
   service = DatabaseSessionService(database_url(os.environ), connect_args={'ssl': 'require'})
   api.state.runner = Runner(app=agent.app, session_service=service)
   yield
@@ -72,13 +73,16 @@ async def fetch_json(url: str) -> Any:  # noqa: ANN401 - JSON from the issuer
 
 
 async def _key_set(state: State, refresh: bool) -> KeySet:
-  if state.keys is None or (refresh and time.monotonic() - state.fetched_at > REFRESH_SECONDS):
+  due = time.monotonic() - state.fetched_at > REFRESH_SECONDS
+  if (state.keys is None or refresh) and due:
     state.fetched_at = time.monotonic()
     try:
       config = await fetch_json(f'{state.issuer}/.well-known/openid-configuration')
       state.keys = KeySet.import_key_set(await fetch_json(config['jwks_uri']))
     except (httpx.HTTPError, KeyError, ValueError) as error:
       raise HTTPException(503, 'Identity provider unavailable') from error
+  if state.keys is None:  # The issuer was unreachable, and the next try isn't due yet.
+    raise HTTPException(503, 'Identity provider unavailable')
   keys: KeySet = state.keys
   return keys
 

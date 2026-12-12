@@ -120,9 +120,6 @@ def test_unreachable_issuer_is_503(client, monkeypatch):
   assert client.post('/sessions', headers=auth(token())).status_code == 503
 
 
-@pytest.mark.xfail(
-  strict=True, reason='with no keys cached, every request refetches from an unreachable issuer'
-)
 def test_unreachable_issuer_is_fetched_at_most_once_a_minute(client, monkeypatch):
   urls = []
 
