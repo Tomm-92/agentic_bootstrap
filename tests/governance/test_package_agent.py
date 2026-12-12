@@ -114,7 +114,6 @@ def test_conftest_is_skipped_when_not_installed(monkeypatch, tmp_path):
   assert 'not installed' in run_conftest(tmp_path, 'acme', tmp_path / 'm.yaml')
 
 
-@pytest.mark.xfail(strict=True, reason='the short hash length grows with the repo')
 def test_image_tag_is_the_utc_commit_date_and_short_commit(tmp_path):
   git(tmp_path, 'init', '-q')
   git(tmp_path, 'commit', '-q', '--allow-empty', '-m', 'x', '--date', '2026-12-06T23:30:00-05:00')

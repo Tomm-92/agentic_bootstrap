@@ -80,8 +80,8 @@ def run_conftest(contract: Path, client: str, manifest: Path) -> str:
 
 
 def image_tag(repo: Path) -> str:
-  """<YYYY.MM.DD>-<short commit> from HEAD's UTC commit date: one commit, one tag."""
-  log = ('git', 'log', '-1', '--date=format-local:%Y.%m.%d', '--format=%cd-%h')
+  """<YYYY.MM.DD>-<12-char commit> from HEAD's UTC commit date: one commit, one tag."""
+  log = ('git', 'log', '-1', '--abbrev=12', '--date=format-local:%Y.%m.%d', '--format=%cd-%h')
   return _run(*log, cwd=repo, env={**os.environ, 'TZ': 'UTC0'})
 
 
