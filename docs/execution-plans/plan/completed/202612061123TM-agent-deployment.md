@@ -200,13 +200,13 @@ Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM
       `/code-review low`. Commit the fixes.
 - [x] 12. Write `## Next session` in this plan (the proposal changes `governance/`), fill in
       Proof, move the plan to `completed/`, and commit.
-- [ ] 13. Review fixes for PR #20 (Tomm-92), each as an xfail test commit and then a fix
+- [x] 13. Review fixes for PR #20 (Tomm-92), each as an xfail test commit and then a fix
       commit:
-      - [ ] limit `Message.text` to 10,000 characters (COST-001), and add a tracker row for
+      - [x] limit `Message.text` to 10,000 characters (COST-001), and add a tracker row for
         a budget per caller;
-      - [ ] apply the 60-second refresh limit while the issuer is unreachable;
-      - [ ] give the image tag a fixed 12-character hash.
-- [ ] 14. Run the checks through the verifier and `scripts/check_chain.py origin/main..HEAD`,
+      - [x] apply the 60-second refresh limit while the issuer is unreachable;
+      - [x] give the image tag a fixed 12-character hash.
+- [x] 14. Run the checks through the verifier and `scripts/check_chain.py origin/main..HEAD`,
       then move the plan back to `completed/`.
 
 ## Risks
@@ -284,6 +284,10 @@ the apply commit. Its output is pasted in the next session:
 **Not yet proven: the ECR push** (Owner actions 3.2). There is no shared-services account yet,
 so there is no ECR repository to push to. The owner chose to defer it on 2026-12-06. All of
 Owner actions 3 waits for that account, and nothing in this repo depends on it.
+
+**Review fixes (2026-12-12).** `checks_on_stop.sh` (the CI command) exited 0 with no
+findings, `scripts/check_chain.py origin/main..HEAD` exited 0, and the scripted
+`scripts.local_session` run rolled and checked a prime.
 
 ## Decisions
 
