@@ -200,6 +200,14 @@ Each step is one commit, with `Governance: 9c99874…` and `Plan: 202612061123TM
       `/code-review low`. Commit the fixes.
 - [x] 12. Write `## Next session` in this plan (the proposal changes `governance/`), fill in
       Proof, move the plan to `completed/`, and commit.
+- [ ] 13. Review fixes for PR #20 (Tomm-92), each as an xfail test commit and then a fix
+      commit:
+      - [ ] limit `Message.text` to 10,000 characters (COST-001), and add a tracker row for
+        a budget per caller;
+      - [ ] apply the 60-second refresh limit while the issuer is unreachable;
+      - [ ] give the image tag a fixed 12-character hash.
+- [ ] 14. Run the checks through the verifier and `scripts/check_chain.py origin/main..HEAD`,
+      then move the plan back to `completed/`.
 
 ## Risks
 
@@ -324,6 +332,21 @@ Owner actions 3 waits for that account, and nothing in this repo depends on it.
     importable.
   - **A shared parser and git helper for `tests/governance/`:** it would need a
     `conftest.py` outside this plan's scope, and the helper continues an existing pattern.
+
+- **Review fixes (PR #20, Tomm-92).** The plan was reopened from `completed/` for them.
+  They all fall inside this plan's scope, and GOV-007 keeps one plan per branch:
+  - **Message size (COST-001).** `Message.text` is limited to 10,000 characters, so a
+    session's first call, which the budget never refuses, has a bounded input. The limit is
+    an assumption: the dice agent needs far less, and the owner can change it. A budget per
+    caller (`sub`) would also close the loophole where every new session gets a fresh
+    budget. It needs a shared store, so it goes in the bootstrapper tracker. The spec's
+    "the runtime budget is unchanged" didn't consider this path.
+  - **Refresh limit during an outage.** `fetched_at` starts at `-inf` and applies even when
+    no keys are cached, so an unreachable issuer gets at most one fetch a minute. Requests
+    in between get a 503.
+  - **Image tag.** `--abbrev=12` fixes the hash length, so one commit always gives one tag.
+    This changes the tag format that `test_image_tag_is_the_utc_commit_date_and_short_commit`
+    checks.
 
 ## Owner actions
 
