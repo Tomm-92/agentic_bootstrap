@@ -381,9 +381,11 @@ through it to the durable log at `.sessions/sessions.db`.
 active control is implemented, proven, enforced and not weakened, rates each failure by
 severity, and says whether the history defends it. It writes its report to
 `docs/execution-plans/governance-check.md`, replacing the last run's, and never fixes
-anything. Pass
-`--history <ref>` to explain findings from another branch's history, and `--since <ref>`
-to change the baseline. The script behind it is `scripts/check_governance.py`.
+anything. It compares against the last owner review in
+`governance/reviewed_baseline.yaml`, so findings the owner has accepted don't come back. To
+accept new ones, the owner adds a review there through a proposal. Pass `--history <ref>`
+to explain findings from another branch's history, and `--since <ref>` to change the
+baseline for one run. The script behind it is `scripts/check_governance.py`.
 
 `observability/` holds the local telemetry stack.
 
