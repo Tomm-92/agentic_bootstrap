@@ -111,8 +111,9 @@ owner review in `governance/reviewed_baseline.yaml`, `--since` overrides it, and
 
 - [x] Create `governance/governance-check-reviewed-baseline` from `main`. Write this plan
       to `docs/execution-plans/plan/active/`.
-- [ ] Commit the intent and spec once the owner has fixed the spec's
-      `Status: accepeted` typo (Decision 6).
+- [x] Commit the intent and spec once the owner has fixed the spec's
+      `Status: accepeted` typo (Decision 6). The owner committed them in `425499d`,
+      with the proposal.
 - [x] Script and tests. Commit.
 - [x] `security.md` and `README.md`. Commit.
 - [x] Write the proposal. Check it with `yaml.safe_load` on `reviewed_baseline.yaml`, and
@@ -121,8 +122,8 @@ owner review in `governance/reviewed_baseline.yaml`, `--since` overrides it, and
 - [x] Write the `## Next session` section. Commit with the proposal.
 - [x] Run the checks: ruff, mypy, vulture, and the unit and governance tests pass. The
       output is in Proof.
-- [ ] Hand over. The owner applies the proposal, and the governance hash changes.
-- [ ] Next session: run `.venv/bin/python -m scripts.check_governance` (requirement 12),
+- [x] Hand over. The owner applies the proposal, and the governance hash changes.
+- [x] Next session: run `.venv/bin/python -m scripts.check_governance` (requirement 12),
       run `/governance-check` for the report, record both in Proof, and move this plan to
       `completed/`.
 
@@ -178,8 +179,43 @@ There were no `weakened` findings: the 14 accepted ones are gone. The 4 failures
 from the clone itself, because a fresh clone has no `core.hooksPath`, and GOV-004
 forbids changing it. Requirement 12's real run is in the next session.
 
-**Still to record:** after the owner applies the proposal, the plain check run on this
-branch, which should report no `weakened` finding and exit 0.
+**Requirement 12: the real run, 2026-12-15, after the owner applied the proposal.**
+The run is on this branch at `425499d`, under governance hash
+`9a1ce5943e63c1716c09773cb47cc7c86d0511c1`. The SessionStart hook reported that hash,
+and this plan was the only active one.
+
+```text
+$ .venv/bin/python -m scripts.check_governance
+Governance check. Baseline: e71b3eb Feature/governance check (reviewed 2026-12-15, governance/reviewed_baseline.yaml). History: HEAD.
+...  (34 PASS, 5 CAN'T CHECK; full output in docs/execution-plans/governance-check.md)
+Findings, most severe first (0):
+...
+Files the history doesn't cover:
+none
+exit 0
+```
+
+There are no `weakened` findings and no failures, and the exit code is 0. The four
+`core.hooksPath` failures from the dry run don't appear, because this clone has the
+hooks set. `/governance-check` wrote the report to
+`docs/execution-plans/governance-check.md`. It has 0 findings, and all 12 tracker rows
+still hold. Its one owner action that matters is the open "Deployed destinations"
+condition in `security.md`.
+
+**Checks, 2026-12-15, after the proposal is applied:**
+
+```text
+$ .venv/bin/ruff check --config ruff.toml --output-format concise .
+All checks passed!
+$ .venv/bin/ruff format --check --config ruff.toml .
+37 files already formatted
+$ .venv/bin/vulture app tests scripts --min-confidence 80
+(no output, exit 0)
+$ .venv/bin/mypy
+Success: no issues found in 37 source files
+$ .venv/bin/pytest -q
+655 passed, 1 deselected in 49.58s
+```
 
 ## Decisions
 
