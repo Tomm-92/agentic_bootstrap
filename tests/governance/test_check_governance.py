@@ -649,6 +649,55 @@ def test_baseline_from_a_branch_that_shares_no_commit(tmp_path):
   assert cg.baseline(cg.Tree(repo.path), 'backup') == armed
 
 
+def _reviews(*commits):
+  return yaml.safe_dump(
+    {
+      'reviews': [
+        {'commit': c, 'date': f'2026-12-1{i}', 'accepted': ['x']} for i, c in enumerate(commits)
+      ]
+    }
+  )
+
+
+def test_baseline_is_the_last_review(tmp_path):
+  repo = Repo(tmp_path / 'repo')
+  repo.write(cg.RULES, _rules('active'))
+  first = repo.commit('armed')
+  second = repo.commit('reviewed', x='y')
+  repo.write(cg.REVIEWED, _reviews(first, second))
+  assert cg.pick_baseline(cg.Tree(repo.path), None, 'HEAD') == (
+    second,
+    'reviewed 2026-12-11, governance/reviewed_baseline.yaml',
+  )
+
+
+def test_baseline_without_a_review_file_is_the_arming_commit(tmp_path):
+  repo = Repo(tmp_path / 'repo')
+  repo.write(cg.RULES, _rules('active'))
+  armed = repo.commit('armed')
+  repo.commit('later', x='y')
+  assert cg.pick_baseline(cg.Tree(repo.path), None, 'HEAD') == (armed, 'arming commit')
+
+
+def test_since_overrides_a_stored_review(tmp_path):
+  repo = Repo(tmp_path / 'repo')
+  root = repo.commit('root')
+  reviewed = repo.commit('reviewed', x='y')
+  repo.write(cg.REVIEWED, _reviews(reviewed))
+  assert cg.pick_baseline(cg.Tree(repo.path), root, 'HEAD') == (root, '--since')
+
+
+def test_a_review_outside_the_history_is_refused(tmp_path):
+  repo = Repo(tmp_path / 'repo')
+  repo.commit('main')
+  repo.git('checkout', '-q', '--orphan', 'other')
+  elsewhere = repo.commit('elsewhere', x='y')
+  repo.git('checkout', '-q', 'main')
+  repo.write(cg.REVIEWED, _reviews(elsewhere))
+  with pytest.raises(SystemExit, match='not in HEAD.s history; pass --since'):
+    cg.pick_baseline(cg.Tree(repo.path), None, 'HEAD')
+
+
 def test_history_names_the_commit_plan_and_merge_behind_a_finding(tmp_path):
   repo = Repo(tmp_path / 'repo')
   repo.write('docs/execution-plans/plan/completed/0007-trim.md', 'plan')
@@ -672,6 +721,20 @@ def test_history_names_the_commit_plan_and_merge_behind_a_finding(tmp_path):
   ]
   assert found[1].history == ['no commit in the history changed this text']
   assert found[2].history == []
+
+
+def test_a_squash_merge_is_named_as_its_pull_request(tmp_path):
+  repo = Repo(tmp_path / 'repo')
+  base = repo.commit('base', **{'.claude__settings.json': '"Edit(/a)"\n"Edit(/b)"\n'})
+  squash = repo.commit('Drop a (#20)', **{'.claude__settings.json': '"Edit(/b)"\n'})
+  direct = repo.commit('Drop b', **{'.claude__settings.json': '\n'})
+  found = [
+    cg.Finding('weakened', 'm', path=cg.SETTINGS, text='Edit(/a)', whole=False),
+    cg.Finding('weakened', 'm', path=cg.SETTINGS, text='Edit(/b)', whole=False),
+  ]
+  cg.explain(cg.Tree(repo.path), 'HEAD', base, found)
+  assert found[0].history == [f'{squash[:7]} Drop a (#20); squash-merged as pull request #20']
+  assert found[1].history == [f'{direct[:7]} Drop b; committed directly on HEAD']
 
 
 def test_a_file_that_differs_from_the_history_ref_gets_no_commits(tmp_path):
