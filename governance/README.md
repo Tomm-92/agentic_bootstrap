@@ -10,6 +10,7 @@
 | `rules.yaml` | The canonical rules for coding agents (build) and the product agent (runtime). |
 | `thresholds.yaml` | Numeric limits enforced in code: token budget, retention, eval floors, severity gate. |
 | `tools.yaml` | Every product-agent tool, with its tier and the arguments holding a path or target. |
+| `reviewed_baseline.yaml` | The owner's reviews of the governance check: the commit each one reviewed, and the weakenings it accepted, with the reason for each. The check compares against the last one. |
 | `allowlists/models.yaml` | The exact model IDs allowed, and what each is used for. |
 | `allowlists/packages.yaml` | Packages outputs may depend on without further approval. |
 | `allowlists/services.yaml` | The only external services that may receive data, or that the agent may act on. |
@@ -59,3 +60,6 @@ Every `deny` rule has a `D` control, and every `confirm` rule an `H` control.
    Rule edits and removals pass, and are the owner's review. An activation proposal
    that should move only statuses also runs the strict form by hand:
    `scripts/check_activation.py <proposed rules.yaml>`.
+6. A new review in `reviewed_baseline.yaml` accepts every weakening since the previous
+   one, so it gets the same scrutiny as widening an allowlist. Run the check at the new
+   commit first, and list every finding it reports.
