@@ -1,0 +1,562 @@
+{
+  "title": "Build telemetry",
+  "uid": "build",
+  "description": "Spec 202612042212TW: cost, tokens, time, retries and failures of an agent_governance.md run, by phase. Phase figures join Claude Code events to build-phase records on agent_id. Prometheus metric names are unconfirmed until the owner check (concern 2).",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "run",
+        "label": "build.run",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": "label_values(target_info, build_run)",
+        "refresh": 2,
+        "sort": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "barchart",
+      "title": "Cost (USD) by phase",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap cost_usd [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "P",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (agent_id, phase) (count_over_time({service_name=\"build-phase\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "agent_id",
+            "mode": "inner"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "phase": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "Value #A": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "barchart",
+      "title": "Tokens by phase and type",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap input_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap output_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap cache_read_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap cache_creation_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "P",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (agent_id, phase) (count_over_time({service_name=\"build-phase\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "agent_id",
+            "mode": "inner"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "phase": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "Value #B": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              },
+              "Value #C": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              },
+              "Value #D": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              },
+              "Value #E": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "barchart",
+      "title": "Wall-clock time (ms) by phase",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap cost_usd [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"build-phase\"} | unwrap duration_ms [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "P",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (agent_id, phase) (count_over_time({service_name=\"build-phase\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "agent_id",
+            "mode": "inner"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "phase": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "Value #D": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "barchart",
+      "title": "Retries by phase (phase records minus one)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id!=\"\" | unwrap cost_usd [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "P",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (agent_id, phase) (count_over_time({service_name=\"build-phase\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "agent_id",
+            "mode": "inner"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "phase": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "Value #P": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "retries",
+            "binary": {
+              "left": "Value #P (sum)",
+              "operator": "-",
+              "right": "1"
+            },
+            "replaceFields": true
+          }
+        }
+      ]
+    },
+    {
+      "type": "barchart",
+      "title": "Failed tool calls by phase",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (agent_id) (count_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"tool_result\" | success=\"false\" | agent_id!=\"\" [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "P",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (agent_id, phase) (count_over_time({service_name=\"build-phase\"} [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "agent_id",
+            "mode": "inner"
+          }
+        },
+        {
+          "id": "groupBy",
+          "options": {
+            "fields": {
+              "phase": {
+                "operation": "groupby",
+                "aggregations": []
+              },
+              "Value #F": {
+                "operation": "aggregate",
+                "aggregations": [
+                  "sum"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Design and orchestration (events with no agent_id)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (build_session) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id=\"\" | unwrap cost_usd [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (build_session) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id=\"\" | unwrap input_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (build_session) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id=\"\" | unwrap output_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "I",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (build_session) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id=\"\" | unwrap cache_read_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "J",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (build_session) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id=\"\" | unwrap cache_creation_tokens [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "T",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (build_session) (sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | agent_id=\"\" | unwrap duration_ms [$__range]))",
+          "queryType": "instant",
+          "instant": true
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Total cost (USD) and tokens per run",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "expr": "sum by (build_run) (claude_code_cost_usage_USD_total * on (job, instance) group_left (build_run) target_info{build_run=\"$run\"})"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true,
+          "expr": "sum by (build_run, type) (claude_code_token_usage_tokens_total * on (job, instance) group_left (build_run) target_info{build_run=\"$run\"})"
+        }
+      ],
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 24
+      },
+      "transformations": null
+    }
+  ]
+}

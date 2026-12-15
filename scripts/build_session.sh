@@ -1,0 +1,62 @@
+#!/bin/bash
+# Spec 202612042212TW. Starts an agent_governance.md design or build session with Claude
+# Code's telemetry on. Claude Code ignores OTEL exporter variables in the repo's settings,
+# so they go in this process's environment only, which leaves other repos untouched.
+# BUILD_TELEMETRY_RUN is the marker governance_gate.sh checks, because hooks don't see
+# OTEL_* variables.
+set -euo pipefail
+usage='usage: scripts/build_session.sh <design|build> [<run> | --no-collector] [claude args...]'
+session=${1:-}
+[[ $session == design || $session == build ]] || {
+  echo "$usage" >&2
+  exit 2
+}
+shift
+for tool in curl jq; do
+  command -v "$tool" >/dev/null || {
+    echo "build_session: needs $tool on PATH" >&2
+    exit 1
+  }
+done
+cd "$(dirname "$0")/.."
+runs=output/build-telemetry/runs.jsonl
+
+# Prompts, tool inputs and replies stay out of the telemetry, whatever the shell holds.
+unset OTEL_LOG_USER_PROMPTS OTEL_LOG_TOOL_DETAILS OTEL_LOG_TOOL_CONTENT \
+  OTEL_LOG_ASSISTANT_RESPONSES OTEL_LOG_RAW_API_BODIES
+
+if [[ ${1:-} == --no-collector ]]; then
+  shift
+  export BUILD_TELEMETRY_RUN=none
+  exec claude "$@"
+fi
+
+if ! curl -s -o /dev/null --max-time 2 http://127.0.0.1:4318; then
+  echo 'build_session: the collector is not answering on 127.0.0.1:4318. Start it with' >&2
+  echo '  docker compose -f observability/compose.yaml up -d' >&2
+  echo 'or pass --no-collector to run this session unmeasured.' >&2
+  exit 1
+fi
+
+if [[ -n ${1:-} && $1 != -* ]]; then
+  run=$1
+  shift
+elif [[ $session == build && -s $runs ]]; then
+  # A build session continues the run its design session started.
+  run=$(tail -1 "$runs" | jq -r .run)
+else
+  run=run-$(date -u +%Y%m%d%H%M)
+fi
+mkdir -p "$(dirname "$runs")"
+jq -cn --arg run "$run" --arg session "$session" \
+  '{time: (now | todate), run: $run, session: $session}' >>"$runs"
+
+export CLAUDE_CODE_ENABLE_TELEMETRY=1
+export OTEL_METRICS_EXPORTER=otlp OTEL_LOGS_EXPORTER=otlp
+export OTEL_EXPORTER_OTLP_PROTOCOL=grpc OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+export OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=cumulative
+export OTEL_METRICS_INCLUDE_ACCOUNT_UUID=false
+export OTEL_RESOURCE_ATTRIBUTES=build.run=$run,build.session=$session
+export BUILD_TELEMETRY_RUN=$run
+echo "Build telemetry run $run, $session session."
+exec claude "$@"

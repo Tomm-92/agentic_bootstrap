@@ -157,3 +157,51 @@ curl -s localhost:3200/ready
 
 5. Open the trace. Each `governance.model_call` and `execute_tool` span shows the
    attributes above. Look for `failure.source` on any span that errored.
+
+## Telemetry from build sessions
+
+The stack also records the Claude Code sessions that run
+`docs/bootstrap-implementation/agent_governance.md`, so you can see where a run spends
+cost, tokens and time. Open Dashboards → Build telemetry and choose a `build.run`.
+
+**The launcher.** Claude Code ignores OpenTelemetry variables in the repo's
+`.claude/settings.json`, so they have to be in its environment when it starts. Start the
+design session with `scripts/build_session.sh design`, and the build session with
+`scripts/build_session.sh build`, instead of plain `claude`. Any further arguments go to
+`claude`. The launcher:
+
+- sets, for that process only, `CLAUDE_CODE_ENABLE_TELEMETRY=1`, OTLP/gRPC export to
+  `localhost:4317` with cumulative temporality, `OTEL_METRICS_INCLUDE_ACCOUNT_UUID=false`,
+  and `OTEL_RESOURCE_ATTRIBUTES=build.run=<run>,build.session=<design|build>`;
+- unsets `OTEL_LOG_USER_PROMPTS`, `OTEL_LOG_TOOL_DETAILS`, `OTEL_LOG_TOOL_CONTENT`,
+  `OTEL_LOG_ASSISTANT_RESPONSES` and `OTEL_LOG_RAW_API_BODIES`, so prompts, tool inputs
+  and replies stay out;
+- names the run: a design session starts `run-<UTC yyyymmddHHMM>`, and a build session
+  continues the newest run in `output/build-telemetry/runs.jsonl`. Give a label as the
+  second argument to choose your own, such as `scripts/build_session.sh design baseline`;
+- refuses to start when the collector doesn't answer on `127.0.0.1:4318`. Pass
+  `--no-collector` as the second argument to run a session unmeasured.
+
+It needs `curl` and `jq`. Starting it is a paid run, so agents may start it only in
+manual mode, after a permission prompt (COST-001).
+
+**Your user settings can turn content logging back on.** `env` in
+`~/.claude/settings.json` is applied after launch. Don't set any `OTEL_LOG_*` variable
+there, or full prompts and commands reach Loki.
+
+**The gate.** `governance_gate.sh` blocks the prompts of a design or build session
+started without the launcher: on the branch `governance/agent-purpose`, under plan A00,
+or with the design session's start phrase. Other sessions need no launcher. The gate
+guards against forgetting, not against you: it checks the marker
+`BUILD_TELEMETRY_RUN`, which the launcher sets, because hooks can't see `OTEL_*`.
+
+**Phases.** When a subagent finishes, `.claude/hooks/build_phase.sh` records its phase
+in `output/build-telemetry/phases.jsonl` and sends it to Loki as `service.name =
+build-phase`. The phase is a `Phase: <label>` line in the subagent's prompt, else the
+first part ID (`A01` to `A05`) in it, else the subagent's type. Nothing else from the
+prompt leaves the hook. The dashboard joins these records to Claude Code's events on
+`agent_id`. Work outside subagents shows in the "Design and orchestration" panel,
+split by `build.session`.
+
+`cost_usd` is Claude Code's estimate, not your bill. It is fine for comparing phases and
+runs.

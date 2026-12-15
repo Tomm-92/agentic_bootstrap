@@ -1,0 +1,130 @@
+"""Spec 202612042212TW: the build-telemetry launcher turns telemetry on for one claude
+process, keeps content out, shares a run label between sessions, and refuses to start
+an unmeasured run by accident."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+LAUNCHER = Path(__file__).parent.parent.parent / 'scripts/build_session.sh'
+EXPORTED = {
+  'CLAUDE_CODE_ENABLE_TELEMETRY': '1',
+  'OTEL_METRICS_EXPORTER': 'otlp',
+  'OTEL_LOGS_EXPORTER': 'otlp',
+  'OTEL_EXPORTER_OTLP_PROTOCOL': 'grpc',
+  'OTEL_EXPORTER_OTLP_ENDPOINT': 'http://localhost:4317',
+  'OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE': 'cumulative',
+  'OTEL_METRICS_INCLUDE_ACCOUNT_UUID': 'false',
+}
+CONTENT = [
+  'OTEL_LOG_USER_PROMPTS',
+  'OTEL_LOG_TOOL_DETAILS',
+  'OTEL_LOG_TOOL_CONTENT',
+  'OTEL_LOG_ASSISTANT_RESPONSES',
+  'OTEL_LOG_RAW_API_BODIES',
+]
+
+
+@pytest.fixture
+def repo(tmp_path):
+  # A copy, so the launcher's run log lands in tmp_path and not in this repo.
+  (tmp_path / 'scripts').mkdir()
+  shutil.copy(LAUNCHER, tmp_path / 'scripts')
+  bin_dir = tmp_path / 'bin'
+  bin_dir.mkdir()
+  for name, body in {
+    'claude': f'env >{tmp_path}/env\nprintf "%s\\n" "$@" >{tmp_path}/args',
+    'curl': 'exit "${CURL_EXIT:-0}"',
+  }.items():
+    (bin_dir / name).write_text(f'#!/bin/bash\n{body}\n')
+    (bin_dir / name).chmod(0o755)
+  return tmp_path
+
+
+def launch(repo, *args, curl_exit=0):
+  env = {
+    **{k: v for k, v in os.environ.items() if not k.startswith('OTEL_')},
+    **dict.fromkeys(CONTENT, 'true'),
+    'PATH': f'{repo}/bin:{os.environ["PATH"]}',
+    'CURL_EXIT': str(curl_exit),
+  }
+  env.pop('BUILD_TELEMETRY_RUN', None)
+  env.pop('CLAUDE_CODE_ENABLE_TELEMETRY', None)
+  return subprocess.run(  # noqa: S603 - the launcher under test, with stub claude and curl
+    [repo / 'scripts/build_session.sh', *args],
+    text=True,
+    capture_output=True,
+    check=False,
+    env=env,
+  )
+
+
+def claude_env(repo):
+  return dict(line.split('=', 1) for line in (repo / 'env').read_text().splitlines() if '=' in line)
+
+
+def runs(repo):
+  log = repo / 'output/build-telemetry/runs.jsonl'
+  return [json.loads(line) for line in log.read_text().splitlines()]
+
+
+def test_it_exports_telemetry_and_keeps_content_out(repo):
+  assert launch(repo, 'design').returncode == 0
+  env = claude_env(repo)
+  assert {k: env.get(k) for k in EXPORTED} == EXPORTED
+  run = env['BUILD_TELEMETRY_RUN']
+  assert re.fullmatch(r'run-\d{12}', run)
+  assert env['OTEL_RESOURCE_ATTRIBUTES'] == f'build.run={run},build.session=design'
+  assert not [k for k in CONTENT if k in env]
+
+
+def test_a_build_session_reuses_the_design_sessions_run(repo):
+  launch(repo, 'design', 'baseline')
+  launch(repo, 'build')
+  assert claude_env(repo)['OTEL_RESOURCE_ATTRIBUTES'] == 'build.run=baseline,build.session=build'
+  assert [(r['run'], r['session']) for r in runs(repo)] == [
+    ('baseline', 'design'),
+    ('baseline', 'build'),
+  ]
+
+
+def test_a_design_session_starts_a_new_run(repo):
+  launch(repo, 'design', 'baseline')
+  launch(repo, 'design')
+  assert claude_env(repo)['BUILD_TELEMETRY_RUN'] != 'baseline'
+
+
+def test_claude_gets_the_remaining_arguments(repo):
+  launch(repo, 'build', 'r1', '--model', 'x')
+  assert (repo / 'args').read_text().split() == ['--model', 'x']
+  launch(repo, 'build', '--resume')
+  assert (repo / 'args').read_text().split() == ['--resume']
+  assert claude_env(repo)['BUILD_TELEMETRY_RUN'] == 'r1'
+
+
+def test_it_refuses_when_the_collector_is_down(repo):
+  result = launch(repo, 'build', curl_exit=7)
+  assert result.returncode != 0
+  assert 'docker compose -f observability/compose.yaml up -d' in result.stderr
+  assert not (repo / 'env').exists()
+
+
+def test_no_collector_runs_unmeasured(repo):
+  assert launch(repo, 'build', '--no-collector', '--resume', curl_exit=7).returncode == 0
+  env = claude_env(repo)
+  assert env['BUILD_TELEMETRY_RUN'] == 'none'
+  assert not [k for k in env if k.startswith('OTEL_') or k == 'CLAUDE_CODE_ENABLE_TELEMETRY']
+  assert (repo / 'args').read_text().split() == ['--resume']
+  assert not (repo / 'output').exists()
+
+
+@pytest.mark.parametrize('args', [(), ('deploy',)])
+def test_it_needs_a_session_kind(repo, args):
+  result = launch(repo, *args)
+  assert result.returncode == 2
+  assert 'usage:' in result.stderr
