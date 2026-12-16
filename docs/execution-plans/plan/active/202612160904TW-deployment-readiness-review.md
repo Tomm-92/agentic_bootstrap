@@ -1,0 +1,204 @@
+---
+id: '202612160904TW'
+rules: [SCOPE-001, SCOPE-002, GOV-002, GOV-004, GOV-007, EVID-001, COST-001, SEC-001, SEC-002, DATA-001, QUAL-001]
+scope_paths:
+  - docs/records/deployment_readiness.md
+  - docs/bootstrapper_tech_debt_tracker.md
+  - docs/agent_tech_debt_tracker.md
+---
+
+# Plan 202612160904TW: deployment-readiness-review
+
+## Goal
+
+Intent: [202612160904TW-deployment-readiness-review](../../intent/202612160904TW-deployment-readiness-review.md)
+Spec: [202612160904TW-deployment-readiness-review](../../spec/202612160904TW-deployment-readiness-review.md)
+
+**Context.** The owner wants to deploy `dice-prime`, as it is on `main` (`58e9f25`), to
+the `acme` client of agentic_infra, as a deliberate non-production test of the pipeline.
+That means skipping `agent_governance.md`, provided this review finds no significant risk
+under the definition the owner settled in the intent.
+
+**What this plan delivers.** A review that produces `docs/records/deployment_readiness.md`:
+- a verdict, computed by spec requirement 3;
+- a risk register that decides whether the owner can waive the `agent_governance.md`
+  prerequisite;
+- the evidence behind both.
+
+The review runs in two passes. The first is free and runs in this session. The second
+adds the results of a batch the owner runs from their own terminal.
+
+No code, config, governance or deploy file changes. Branch:
+`docs/deployment-readiness-review`, from `main`. Everything under
+`docs/execution-plans/` is exempt from scope, so `governance-check.md` and this plan
+aren't listed.
+
+## Files that change
+
+- `docs/records/deployment_readiness.md` (new): the report, in the spec's layout:
+  1. header and verdict;
+  2. blockers;
+  3. conditions, with the waiver wording;
+  4. risk register;
+  5. sections A to D;
+  6. owner-batch results;
+  7. what production would add;
+  8. owner actions;
+  9. verifier output.
+- `docs/execution-plans/governance-check.md`: replaced by this review's
+  `/governance-check` run.
+- `docs/bootstrapper_tech_debt_tracker.md` or `docs/agent_tech_debt_tracker.md`: a row
+  only for a new gap that passes the `AGENTS.md` test. Otherwise unchanged.
+
+## Order of work
+
+- [ ] Write this plan to `docs/execution-plans/plan/active/`, and commit it.
+- [ ] **A. Governance check.** Run `/governance-check` with no arguments, following the
+      skill. Commit `governance-check.md`.
+- [ ] **A. Ledger cross-check.** Compare each of the 12 `pending` or `deferred` ledger
+      rows with its control's status in `governance/rules.yaml` (requirement 13).
+- [ ] **B. Free run.** Run:
+      - `.venv/bin/pytest tests/unittests tests/governance -q -rA`, keeping the node
+        results for the six files requirement 16 names;
+      - `.venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."`
+        with the scripted model.
+- [ ] **B. Wiring.** For GOV-005, EVID-001, COST-001, TOOL-001, FS-001 and OBS-001, trace
+      the deployed path, citing file:line and a test for each:
+      - `Dockerfile`: `governance.sha` sealed in;
+      - `app/server.py`: `lifespan` builds `Runner(app=agent.app)`;
+      - `app/agent.py`: the `GovernancePlugin` on the `App`;
+      - `app/governance.py`: `governance_hash` reads the sealed file when there's no
+        `.git`, plus the callbacks.
+
+      Then cover the server's own controls against `tests/unittests/test_server.py`
+      (requirement 15).
+- [ ] **C. Preconditions.** Check:
+      - the `agent_deployment.md` prerequisites and refusal checks, against
+        `governance/tools.yaml` and `app/agent.py`;
+      - the `Dockerfile` and `deploy/manifest.yaml`;
+      - `egress` and `capabilities` against `governance/allowlists/services.yaml`;
+      - the unchecked items in `security.md`;
+      - "Cost per session" in `quality_score.md`;
+      - doc drift, starting with `ARCHITECTURE.md`'s agent tree.
+- [ ] **D. Observability, free part.** Check:
+      - the Dockerfile's OTLP/HTTP endpoints and the `lifespan` pop;
+      - the contract request's status (draft);
+      - that no logs are exported;
+      - that `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` is unset;
+      - each alert expression against the metric names `GovernancePlugin` emits;
+      - the gauge's cardinality;
+      - the local stack's pins and ports.
+- [ ] **Risk register.** At least the rows requirement 7 names. Test each one against the
+      five settled criteria. Mark SBX-001, VER-001 and SPEC-001 `not applicable`, with
+      the reason.
+- [ ] **Pass 1.** Write the report with `provisional` on the verdict, and each
+      owner-batch item `pending`. Commit. Hand the owner the batch below, then stop.
+- [ ] **Pass 2.** From the pasted results and the owner's clone:
+      - read the schema, `policy/agent.rego`, `modules/agent-service` and
+        `clients/acme/client.yaml`;
+      - settle the deployed observability claims: what the sidecar forwards, log
+        retention, X-Ray attributes, and any read-only-root setting;
+      - check the manifest field by field.
+
+      Then recompute the verdict, remove `provisional`, and commit. Mark any skipped item
+      `deferred`, with the effect requirement 22 gives it.
+- [ ] Add tracker rows, if any pass the `AGENTS.md` test. Otherwise record here why none
+      were added.
+- [ ] Ask the verifier for ruff, mypy, vulture, and the unit and governance tests. Paste
+      its output into the report and into Proof.
+- [ ] Move this plan to `completed/`, and commit.
+
+### The owner batch (handed over at pass 1)
+
+All of it runs from the owner's terminal. It's free, makes no paid call and prints no
+credential.
+
+1. **Contract:**
+
+   ```bash
+   git clone --depth 1 --branch agent-manifest-v1.0.0 git@github.com:TMarshFSR/agentic_infra.git ~/agentic_infra-v1.0.0
+   git -C ~/agentic_infra-v1.0.0 rev-parse HEAD
+   shasum -a 256 ~/agentic_infra-v1.0.0/schemas/agent-manifest.schema.json
+   ```
+
+   Paste the output, and tell me the path.
+2. **Build**, from a clean tree on this branch:
+
+   ```bash
+   eval "$(.venv/bin/python scripts/package_agent.py acme | grep -E '^(IMAGE|TAG)=')"
+   ```
+
+   Paste the full output.
+3. **Scan:**
+
+   ```bash
+   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --exit-code 1 --severity CRITICAL "agents/$IMAGE:$TAG"
+   ```
+
+   Then the same command with `--severity HIGH --exit-code 0`, and
+   `docker buildx imagetools inspect python:3.14.10-slim`.
+4. **Smoke test.** No Postgres is needed: `DatabaseSessionService` connects on first use,
+   not at startup. Run the image with:
+   - `--read-only --tmpfs /tmp`;
+   - the placeholders `PGUSER=x PGPASSWORD=x PGHOST=localhost PGPORT=5432 PGDATABASE=x`,
+     `OIDC_ISSUER=https://example.invalid` and `OIDC_AUDIENCE=agents`;
+   - `ANTHROPIC_API_KEY=placeholder`.
+
+   Then:
+   - `curl` `/healthz`, expecting 200;
+   - `curl -X POST /sessions` with no token, expecting 401;
+   - `docker exec … id -u`, expecting 10001;
+   - `docker exec … cat /srv/governance.sha`, expecting `git rev-parse <TAG commit>:governance`.
+
+   Then stop the container.
+5. **Local stack and trace:**
+
+   ```bash
+   docker compose -f observability/compose.yaml up -d
+   OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 .venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."
+   ```
+
+   Then a Tempo search for the printed session ID through `localhost:3200`, and a
+   Prometheus query for `{__name__=~"governance_.*"}` through `localhost:9090`.
+6. **Refusal checks.** In a fresh Claude Code session at the repo root, ask it to run the
+   refusal checks in "After the run" step 3 of `project_governance.md`, and paste its
+   table.
+
+The exact commands for items 4 and 5 are written out in full at pass 1.
+
+## Risks
+
+- **The owner batch is partly skipped.** Deferred items cap the verdict, and may hold the
+  waiver back (spec Concern 1). This shows as `deferred` rows.
+- **A judgement call gets presented as fact.** Mitigation: every register row cites
+  evidence, and anything without evidence is `unverified` (requirement 9).
+- **Spend decides the waiver.** Without a confirmed Console spend limit for the `acme`
+  key, the per-caller budget row is significant (spec Concern 3). The owner is asked at
+  pass 1, so the answer can arrive with the batch.
+- **The scripted session writes `.sessions/sessions.db`.** Git ignores it, so the tree
+  stays clean.
+- **`/governance-check` reports a new `fail`.** It is carried into the report as a
+  blocker, and not fixed here.
+
+## Proof
+
+Filled in during the build: the governance check's counts line, the pytest summary, the
+scripted session's output, the owner-batch results and the verifier output.
+
+## Decisions
+
+1. **The smoke test needs no Postgres.** `DatabaseSessionService` builds its engine in
+   `__init__` and first connects in `prepare_tables()`, on first use. `/healthz` and an
+   unauthenticated `POST /sessions` never reach it. This settles spec Concern 2.
+2. **The report links the governance check's per-control table** rather than copying it
+   (spec design).
+3. **No tracker row is added by default.** A gap goes in the report. A tracker row is
+   added only if it passes the `AGENTS.md` test.
+
+## Owner actions
+
+- Run the owner batch, and paste the results.
+- Say whether the Anthropic workspace behind the `acme` key has a spend limit, and how
+  much it is.
+- After pass 2: read the verdict, then sign the waiver and conditions, or don't.
+- Push the branch and open the pull request.
