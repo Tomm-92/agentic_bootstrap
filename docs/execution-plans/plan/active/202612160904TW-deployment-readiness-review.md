@@ -52,17 +52,17 @@ aren't listed.
 
 ## Order of work
 
-- [ ] Write this plan to `docs/execution-plans/plan/active/`, and commit it.
-- [ ] **A. Governance check.** Run `/governance-check` with no arguments, following the
+- [x] Write this plan to `docs/execution-plans/plan/active/`, and commit it.
+- [x] **A. Governance check.** Run `/governance-check` with no arguments, following the
       skill. Commit `governance-check.md`.
-- [ ] **A. Ledger cross-check.** Compare each of the 12 `pending` or `deferred` ledger
+- [x] **A. Ledger cross-check.** Compare each of the 12 `pending` or `deferred` ledger
       rows with its control's status in `governance/rules.yaml` (requirement 13).
-- [ ] **B. Free run.** Run:
+- [x] **B. Free run.** Run:
       - `.venv/bin/pytest tests/unittests tests/governance -q -rA`, keeping the node
         results for the six files requirement 16 names;
       - `.venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."`
         with the scripted model.
-- [ ] **B. Wiring.** For GOV-005, EVID-001, COST-001, TOOL-001, FS-001 and OBS-001, trace
+- [x] **B. Wiring.** For GOV-005, EVID-001, COST-001, TOOL-001, FS-001 and OBS-001, trace
       the deployed path, citing file:line and a test for each:
       - `Dockerfile`: `governance.sha` sealed in;
       - `app/server.py`: `lifespan` builds `Runner(app=agent.app)`;
@@ -72,7 +72,7 @@ aren't listed.
 
       Then cover the server's own controls against `tests/unittests/test_server.py`
       (requirement 15).
-- [ ] **C. Preconditions.** Check:
+- [x] **C. Preconditions.** Check:
       - the `agent_deployment.md` prerequisites and refusal checks, against
         `governance/tools.yaml` and `app/agent.py`;
       - the `Dockerfile` and `deploy/manifest.yaml`;
@@ -80,7 +80,7 @@ aren't listed.
       - the unchecked items in `security.md`;
       - "Cost per session" in `quality_score.md`;
       - doc drift, starting with `ARCHITECTURE.md`'s agent tree.
-- [ ] **D. Observability, free part.** Check:
+- [x] **D. Observability, free part.** Check:
       - the Dockerfile's OTLP/HTTP endpoints and the `lifespan` pop;
       - the contract request's status (draft);
       - that no logs are exported;
@@ -88,10 +88,10 @@ aren't listed.
       - each alert expression against the metric names `GovernancePlugin` emits;
       - the gauge's cardinality;
       - the local stack's pins and ports.
-- [ ] **Risk register.** At least the rows requirement 7 names. Test each one against the
+- [x] **Risk register.** At least the rows requirement 7 names. Test each one against the
       five settled criteria. Mark SBX-001, VER-001 and SPEC-001 `not applicable`, with
       the reason.
-- [ ] **Pass 1.** Write the report with `provisional` on the verdict, and each
+- [x] **Pass 1.** Write the report with `provisional` on the verdict, and each
       owner-batch item `pending`. Commit. Hand the owner the batch below, then stop.
 - [ ] **Pass 2.** From the pasted results and the owner's clone:
       - read the schema, `policy/agent.rego`, `modules/agent-service` and
@@ -182,8 +182,22 @@ The exact commands for items 4 and 5 are written out in full at pass 1.
 
 ## Proof
 
-Filled in during the build: the governance check's counts line, the pytest summary, the
-scripted session's output, the owner-batch results and the verifier output.
+**Pass 1, 2026-12-16:**
+- `.venv/bin/python scripts/check_chain.py main..HEAD`: exit 0.
+- `/governance-check`: 39 active controls, with 34 pass, 0 fail and 5 can't check.
+  0 findings. Exit 0, at `22aee9a` (committed as `cbdc765`).
+- `.venv/bin/pytest tests/unittests tests/governance -q -rA`: `655 passed in 46.97s`.
+- `scripts.local_session`, scripted: session `ee6849c0-059e-4a4c-ab12-58c7b7699856`,
+  roll 4, primes `[]`. 12 events, 11 stamped with the governance hash. The unstamped one
+  is the user's message, accepted in plan 202612042227TW, decision 15.
+- Report: provisional verdict `not ready`. Blockers:
+  - B1: `security.md` unsigned;
+  - B2: R1, model spend with no approved bound;
+  - B3: the `agent_governance.md` prerequisite, held by B2.
+
+  Owner batch: all 6 items pending.
+
+Pass 2, the owner-batch results and the verifier output follow.
 
 ## Decisions
 
@@ -194,6 +208,19 @@ scripted session's output, the owner-batch results and the verifier output.
    (spec design).
 3. **No tracker row is added by default.** A gap goes in the report. A tracker row is
    added only if it passes the `AGENTS.md` test.
+4. **The whole `security.md` sign-off is one blocker (B1),** not only "Deployed
+   destinations". The file says the owner signs it "before each release" (DATA-001 ORR,
+   `deferred` in the ledger), so it falls under the spec's "owner condition before the
+   first deployment".
+5. **R1 counts as significant until the owner answers.** The spec's design says so: the
+   spend limit can't be seen from the repo, so the review asks rather than assumes.
+6. **New gaps found in pass 1 stay in the report, not the trackers:**
+   - `ARCHITECTURE.md`'s stale agent tree is a one-line `docs/` fix, so it fails the
+     "can't be resolved in a plan" test;
+   - `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS` is an owner decision already listed in
+     `security.md`;
+   - concurrent messages overshooting the budget is part of the existing per-caller
+     budget row.
 
 ## Owner actions
 
