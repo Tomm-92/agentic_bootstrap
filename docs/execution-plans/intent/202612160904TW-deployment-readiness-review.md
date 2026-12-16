@@ -28,8 +28,11 @@ Several open items look like they could block a deployment:
   2026-12-15 (`governance/reviewed_baseline.yaml`) holds only if its "Deployed
   destinations" section is signed off before the first deployment.
 - `agent_deployment.md` names `agent_governance.md` and its "After the run" as a
-  prerequisite. The profile's `purpose` is still `null`, and the ledger shows planned
-  controls from phases A01 to A04 and S09 as `pending` or `deferred`.
+  prerequisite. That file has never been run for `dice-prime`. On `main`, the profile's
+  `purpose` is still `null`, and the ledger shows planned controls from phases A01 to A04
+  and S09 as `pending` or `deferred`. It was run once, on 2026-12-11, for a different
+  agent: a CSV-report agent on `governance/agent-purpose`. The owner has said that branch
+  was a test and will never be merged.
 - `deploy/manifest.yaml` carries a placeholder `OIDC_ISSUER`.
 - Tracker rows name gaps to close "before production": unverified TLS to the session
   store, no per-caller token budget, switched-down paid CI checks, and a reviewer of the
@@ -84,6 +87,9 @@ answers.
 - **No code, config, governance, deploy file or protected path changes.** The review
   recommends fixes and doesn't make them.
 - **agentic_infra:** read only, at the pinned tag, through the owner batch.
+- **Not reviewed:** the CSV-report agent on `governance/agent-purpose`. It's a test
+  branch the owner will never merge, so its unapplied `proposals/A00/` and its owner batch
+  that never ran don't count as evidence for or against `dice-prime`.
 
 ## Constraints
 
@@ -118,10 +124,13 @@ answers.
    reason. A planned control then blocks only if the agent exercises its risk. MODEL-001's
    eval gate and DATA-001's ORR sign-off apply to any agent, so they are judged on their
    merits.
-3. **Is the `agent_governance.md` prerequisite a blocker for an example agent?**
-   Recommendation: report it as unmet and as a blocker, as `agent_deployment.md` states it.
-   If the owner wants to deploy the example deliberately, as a pipeline test for
-   instance, they can waive it as an owner action. The report doesn't make that call.
+3. **Is the `agent_governance.md` prerequisite a blocker for the example agent?** It has
+   never been run for `dice-prime`, and the only run was for a test agent that won't be
+   merged. Recommendation: report it as unmet and as a blocker, as `agent_deployment.md`
+   states it. The report also lists which controls that file would add, and which of them
+   matter for `dice-prime`. If the owner wants to deploy the example deliberately, for
+   instance as a pipeline test, they can waive the prerequisite as an owner action. The
+   report doesn't make that call.
 4. **Is "deployment" here production, or a first non-production deployment to the `acme`
    client?** This decides whether "before production" tracker rows are blockers or
    conditions. Recommendation: assess for a first, non-production deployment to `acme`,
