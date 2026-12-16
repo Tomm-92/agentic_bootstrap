@@ -1,8 +1,8 @@
 # Intent 202612160904TW: deployment-readiness-review
 
 Author: Tom Wilkinson
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Tom Wilkinson, 2026-12-16
 
 ## Problem
 
