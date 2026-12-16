@@ -29,6 +29,23 @@ sandbox and output items.
       Today that's `api.anthropic.com` and the local stack.
 - [ ] `tests/governance/test_observability.py` passes, so collector exporters match it.
 
+## Deployed destinations
+
+The owner accepted the three `deployed_sinks` in `governance/allowlists/services.yaml` on
+2026-12-15 (plan 202612061123TM, PR #20), on condition that this section is signed off
+before the first deployment.
+
+- [ ] The ADOT sidecar (`http://localhost:4318`) sends traces to X-Ray and metrics to
+      Managed Prometheus. Spans hold prompts and responses unless
+      `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` is set in the image. The owner has
+      decided which, and the image matches.
+- [ ] The `postgres_rw` session store holds whole sessions, unredacted. The owner has
+      decided how `retention_days` is met there.
+- [ ] CloudWatch Logs receives stdout and stderr. The owner has decided its retention,
+      and accepts any content ADK logs.
+- [ ] Each of the three is listed under `deployed_sinks`, and nothing else receives
+      deployed data.
+
 ## Model-provider outage
 
 - [ ] During an outage, the model call fails, `on_model_error_callback` marks the span

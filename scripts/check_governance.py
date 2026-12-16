@@ -26,6 +26,7 @@ Key = tuple[str, str]  # (rule ID, control by), as the ledger keys controls
 Miss = tuple[str, str]  # a failure message, and the text whose history explains it
 
 RULES = 'governance/rules.yaml'
+REVIEWED = 'governance/reviewed_baseline.yaml'
 LEDGER = 'docs/records/governance_activation.md'
 DOC = 'docs/bootstrap-implementation/project_governance.md'
 SETTINGS = '.claude/settings.json'
@@ -959,6 +960,21 @@ def baseline(tree: Tree, history: str) -> str:
   raise SystemExit(f'{history} has no commit whose {RULES} has an active control')
 
 
+def pick_baseline(tree: Tree, since: str | None, history: str) -> tuple[str, str]:
+  """The baseline commit, and where it came from: --since, the owner's last review or arming."""
+  if since:
+    return tree.git('rev-parse', since).strip(), '--since'
+  record = tree.yaml(REVIEWED)
+  if record is None:
+    return tree.git('rev-parse', baseline(tree, history)).strip(), 'arming commit'
+  last = record['reviews'][-1]
+  commit = last['commit']
+  # A baseline outside the history explains nothing, and could hide what came before it.
+  if tree.git('merge-base', commit, history, check=False).strip() != commit:
+    raise SystemExit(f"{REVIEWED}: {commit[:7]} is not in {history}'s history; pass --since <ref>")
+  return commit, f'reviewed {last["date"]}, {REVIEWED}'
+
+
 def _enforcement(f: Finding, rule: Rule, passing: dict[Key, str]) -> tuple[str, str]:
   others = sorted(by for (r, by), _ in passing.items() if r == rule['id'] and by != f.by)
   d_others = [by for by in others if passing[(rule['id'], by)] == 'D']
@@ -1031,7 +1047,10 @@ def _describe(tree: Tree, ref: str, commit: str, firsts: set[str], plans: dict[s
   if plan:
     parts.append(f'Plan: {plan}, {plans.get(plan, "no plan file")}')
   if commit in firsts:
-    parts.append(f'committed directly on {ref}')
+    pr = re.search(r'\(#(\d+)\)$', subject)
+    parts.append(
+      f'squash-merged as pull request #{pr[1]}' if pr else f'committed directly on {ref}'
+    )
   # --first-parent would hide the merge, which reaches the commit through its second parent.
   elif merges := [
     m
@@ -1116,7 +1135,7 @@ def run(root: Path, since: str | None, history: str) -> int:
   tree = Tree(root)
   rules = tree.yaml(RULES)['rules']
   doc = tree.read(DOC)
-  base = tree.git('rev-parse', since or baseline(tree, history)).strip()
+  base, source = pick_baseline(tree, since, history)
   doc_active = {(r['id'], c['by']) for r, c in _active(doc_catalogue(doc))}
   found, cant, passing = check_controls(tree, rules)
   proof, untested = evidence(tree, rules, doc_active)
@@ -1126,14 +1145,17 @@ def run(root: Path, since: str | None, history: str) -> int:
   rate(found, rules, passing)
   uncovered = explain(tree, history, base, found)
   subject = tree.git('log', '-1', '--format=%h %s', base).strip()
-  sys.stdout.write(f'Governance check. Baseline: {subject}. History: {history}.\n\n')
+  sys.stdout.write(f'Governance check. Baseline: {subject} ({source}). History: {history}.\n\n')
   sys.stdout.write(report(rules, found, [*cant, *untested, OUTSIDE], uncovered))
   return 1 if found else 0
 
 
 def main(argv: list[str]) -> int:
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
-  parser.add_argument('--since', help='baseline commit; default: the arming commit of --history')
+  parser.add_argument(
+    '--since',
+    help=f'baseline commit; default: the last review in {REVIEWED}, else the arming commit',
+  )
   parser.add_argument('--history', default='HEAD', help='ref whose history explains findings')
   args = parser.parse_args(argv)
   return run(Path(__file__).parent.parent, args.since, args.history)

@@ -1,0 +1,16 @@
+# The governance check's baseline: scripts/check_governance.py compares against the commit
+# of the last review here (spec 202612152020TW). Owner-only (GOV-002).
+#
+# Adding a review accepts every weakening between the previous review's commit and the new
+# one, whether or not it is listed. So run the check at the new commit first, and list
+# every finding it reports, with the plan, decision or pull request that justifies it.
+reviews:
+  - commit: 'e71b3eb58e99f8a43fe37777bedb75587b991fea'
+    date: 2026-12-15
+    accepted:
+      - 'EVID-001 "evidence review each sprint (S09)" removed: plan 202612042225TW decision 15 (2026-12-08); intent 0027, there is one owner and no sprints'
+      - 'retention_days relaxed from 90 to 30: plan 202612042225TW decision 15 (2026-12-08); intent 0027, matches cleanupPeriodDays'
+      - 'tools roll_agent, prime_agent, roll_die and check_prime added at tier free: plan 202612042225TW decision 15 (2026-12-08); owner-applied proposal of plan 202612042114TW, no paths or targets'
+      - 'models.yaml claude-haiku-5-5 gains use coding-agent: plan 202612042225TW decision 15 (2026-12-08); plan 0028, spec requirement 19'
+      - '.claude/settings.json deny and denyWrite entries for docs/governance_implementation.md and docs/agent_governance_implementation.md removed: plan 202612042225TW decision 15 (2026-12-08); plan 0020 moved the docs, and the new paths have both entries'
+      - 'services.yaml deployed_sinks http://localhost:4318, the postgres_rw session store and CloudWatch Logs added: owner, 2026-12-15; plan 202612061123TM, PR #20 (859aaee). Condition: the "Deployed destinations" section of docs/records/security.md is signed off before the first deployment'

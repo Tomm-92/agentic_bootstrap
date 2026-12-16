@@ -14,11 +14,12 @@ because it runs the tests the activation ledger cites. Keep its output unchanged
 the report. Exit code 1 means at least one `fail`. If the command itself errors, report
 the error and stop.
 
+- The baseline is the commit of the last owner review in
+  `governance/reviewed_baseline.yaml`, so weakenings the owner has accepted aren't
+  reported again. The script's first line names where the baseline came from.
 - `--history <ref>` reads the baseline and each finding's commits from another branch.
-  `main`'s history is one squashed commit, so use `--history chore/main-backup` while
-  that branch exists.
-- `--since <ref>` replaces the baseline commit. For example, `--since main` checks only
-  what the current branch changed.
+- `--since <ref>` replaces the baseline commit for one run. For example, `--since main`
+  checks only what the current branch changed.
 
 The script's `pass`, `fail`, `can't check`, severities and reasons are deterministic.
 Never change them. The checks below are judgement, so mark each one `ND`.
@@ -40,8 +41,11 @@ Never change them. The checks below are judgement, so mark each one `ND`.
      the history doesn't cover, is `unclear`.
 
    A `defensible` weakening is recorded, not reverted: by amending
-   `docs/bootstrap-implementation/project_governance.md` through a proposal, or by a
-   newer `--since`. A `not defensible` one is fixed.
+   `docs/bootstrap-implementation/project_governance.md` through a proposal, or by
+   adding a review to `governance/reviewed_baseline.yaml` through a proposal. A review
+   accepts every weakening since the previous one, so run the check at the review's
+   commit first, and list every finding it reports with its reason. A
+   `not defensible` one is fixed.
 2. **Worth fixing?** `yes` or `no` for each finding, with one line on why. Use the
    tech-debt test in `AGENTS.md`: would fixing it add real governance value now? When
    the verdict disagrees with the script's severity, say why.
@@ -72,7 +76,8 @@ without an active plan. Start the file with a header:
 - the branch and commit (`git rev-parse --short HEAD`);
 - the governance hash (`git rev-parse HEAD:governance`);
 - the command and its exit code;
-- the baseline and history ref from the script's first line;
+- the baseline, with the source the script names for it, and the history ref, from the
+  script's first line;
 - one line of counts: controls that pass, fail and can't be checked, and findings by
   severity.
 

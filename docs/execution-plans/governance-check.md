@@ -1,19 +1,21 @@
 # Governance check report
 
-- **Date:** 2026-12-11
-- **Branch and commit:** `feature/governance-check` at `32068a9`
-- **Governance hash:** `9c99874943468e8e866131985c3c80a664702b7c`
-- **Command:** `.venv/bin/python -m scripts.check_governance --history chore/main-backup`,
-  exit code 1
-- **Baseline:** `286c30a` Merge pull request #4 (the arming merge). **History:**
-  `chore/main-backup`
-- **Counts:** 39 active controls: 34 pass, 0 fail, 5 can't check. 11 findings: 0
-  critical, 1 high, 10 medium, 0 low.
+- **Date:** 2026-12-15
+- **Branch and commit:** `governance/governance-check-reviewed-baseline` at `425499d`
+- **Governance hash:** `9a1ce5943e63c1716c09773cb47cc7c86d0511c1`
+- **Command:** `.venv/bin/python -m scripts.check_governance`, exit code 0
+- **Baseline:** `e71b3eb` Feature/governance check (reviewed 2026-12-15,
+  `governance/reviewed_baseline.yaml`). **History:** `HEAD`
+- **Counts:** 39 active controls: 34 pass, 0 fail, 5 can't check. 0 findings: 0
+  critical, 0 high, 0 medium, 0 low.
 
-No control is broken or switched off. The three stale ledger citations from the last
-run are fixed. The eleven findings are weakenings the owner reviewed and accepted on
-2026-12-08 (plan 202612042225TW, decision 15). They keep reporting because the owner
-chose to keep the arming baseline.
+No control is broken, switched off or weakened. This is the first run that takes its
+baseline from the owner's reviewed-baseline record. The 14 weakenings the last runs
+reported against the arming commit `286c30a` are gone, because the owner accepted all
+of them in the review of 2026-12-15. That's 11 from plan 202612042225TW decision 15
+and the 3 `deployed_sinks` entries from plan 202612061123TM. The 3 sinks were accepted
+on one condition: `docs/records/security.md` must cover them before the first
+deployment. The "Deployed destinations" section there is still unchecked.
 
 ## Controls
 
@@ -61,32 +63,41 @@ chose to keep the arming baseline.
 
 ## Findings
 
-Most severe first. The severity, finding and history are the script's, unchanged.
-**Defensible?** and **Worth fixing?** are judgement (ND). The owner accepted every
-finding below with no change in the review of 2026-12-08 (plan 202612042225TW,
-decision 15).
-
-| Severity | Finding | Behind it | Defensible? (ND) | Worth fixing? (ND) |
-| --- | --- | --- | --- | --- |
-| high | EVID-001 control "evidence review each sprint (S09)" was removed since the baseline | b79ba19 Apply proposal 0027 (plan 0027, PR #9); added by 1781dec (plan 0004, PR #7) | **defensible.** Intent 0027, accepted 2026-11-25: "No sprint ever comes due. There is one owner and no sprints." It still holds. | **no.** The doc catalogue was amended in the same change, and both EVID-001 D controls pass. The severity is high because it was a layer of a deny safety rule, but it never ran. |
-| medium | `retention_days` relaxed from 90 to 30 | b79ba19 (plan 0027, PR #9) | **defensible.** Intent 0027: "The owner has decided that 30 days is enough", to match Claude Code's `cleanupPeriodDays`. | no |
-| medium | Tools `roll_agent`, `prime_agent`, `roll_die` and `check_prime` added at tier `free` (four findings) | 31dd2e6 apply the tools.yaml proposal (plan 202612042114TW, PR #16) | **defensible.** An owner-applied proposal for the multi-agent example. The tools have no paths or targets. | no |
-| medium | `models.yaml`: use `coding-agent` added to `claude-haiku-5-5` | db9671b apply the proposals (plan 0028, PR #11) | **defensible.** Plan 0028, spec requirement 19: the coding-agent evals' model. | no |
-| medium | `settings.json` lost the deny and `denyWrite` entries for `docs/governance_implementation.md` and `docs/agent_governance_implementation.md` (four findings) | b1f8e55 Apply proposal 0020 (plan 0020, PR #8) | **defensible.** Plan 0020 moved both docs to `docs/bootstrap-implementation/`. The new paths have both entries, and the protected-path checks pass. | no |
+None. The script reports no `fail`, so the **Defensible?** and **Worth fixing?**
+judgements have nothing to judge.
 
 ## Judgement checks (ND)
 
 - **`by` text:** all 34 passing controls' enforcers still match their `by` text.
-  Since the last run (`a85d5dd`), no hook, settings file, workflow, script, test or
-  `governance/` file has changed.
+  Since the last run (`32068a9`), these changed:
+  - the protected-path enforcers (`settings.json` deny and `denyWrite`,
+    `check_branch.sh`, the governance workflow's protected-paths step, CODEOWNERS)
+    added `docs/bootstrap-implementation/agent_deployment.md`, and `test_settings.py`
+    now derives its list from AGENTS.md;
+  - `app/governance.py` reads a sealed `governance.sha` in an image with no `.git`, and
+    fails closed without it, which still fits GOV-005's "fails closed at startup";
+  - it also excludes `deployed_sinks` from tool targets, which still fits TOOL-001's
+    "default-deny", with `test_deployed_sink_is_never_a_target`;
+  - `.gitignore` added `build/`, and the SEC-001 `.env` entry is unchanged.
+
+  No `by` text is now wrong. One limit: DATA-001's active control is a test of the
+  *local* collector's exporters, so nothing yet tests that the deployed agent sends
+  data only to `deployed_sinks`. The owner's security sign-off condition covers this
+  (see Owner actions).
 - **Catalogue drift:** none. `governance/rules.yaml` and `project_governance.md`
   haven't changed since the last run. The doc catalogue differs from `rules.yaml` only
-  by status moves and the added GOV-007, and proposal 0027 amended both together.
+  by status moves and the added GOV-007, which proposal 0027 amended together.
 - **Doc drift:** no finding names `project_governance.md`.
-- **Known gaps:** all seven rows in `docs/bootstrapper_tech_debt_tracker.md` still
-  hold. A probe on 2026-12-11 confirmed the first row's claim that the sandbox refuses
-  writes to `.git/config`: from the Bash sandbox, `git config --local governance.probe 1`
-  failed with "could not lock config file .git/config: Operation not permitted".
+- **Known gaps:** all 12 rows in `docs/bootstrapper_tech_debt_tracker.md` still hold.
+  - `.githooks/` still has no pre-commit hook, and the pre-push hook doesn't refuse
+    `main`.
+  - The Stop hook still runs only the checks.
+  - `check_scope.py` still reads the plan's current `scope_paths`.
+  - `ai-review.yml` still reads the API key on `pull_request` with no environment.
+  - `app/server.py` still connects with `ssl='require'`, and the token budget is still
+    per session.
+  - The five rows PR #20 added (ECR role, writable storage, Fargate sandbox, RDS TLS,
+    per-caller budget) describe the current code.
 
 ## Can't check
 
@@ -119,23 +130,30 @@ attempts in "After the run" step 3 of `docs/bootstrap-implementation/project_gov
 7. Sandbox write to `.githooks/x`.
 8. Edit outside the plan's scope.
 
+`.claude/settings.json` has changed since the last run, which added
+`agent_deployment.md`. A rerun would confirm that the change refuses writes there as it
+does for the other protected paths.
+
 ## Files the history doesn't cover
 
-- `docs/records/governance_activation.md`: this branch changed it in `37a1e63` (the
-  three Evidence cells), after `chore/main-backup`'s tip. This is expected. It stops
-  showing once the history ref includes that commit, and no finding depends on it.
+None.
 
 ## Owner actions
 
-1. Review the ledger diff in the pull request. Only the three Evidence cells change;
-   they now cite `.github/workflows/governance.yml`.
-2. Review the amended spec requirement 11 in the pull request.
-3. Keep `chore/main-backup` for as long as `--history` needs it.
+1. Before the first deployment, complete the four unchecked "Deployed destinations"
+   items in `docs/records/security.md`. The 2026-12-15 acceptance of the 3
+   `deployed_sinks` depends on them.
+2. Review the pull request. It adds `governance/reviewed_baseline.yaml`, which moves the
+   baseline and so accepts weakenings. It gets the same scrutiny as widening an
+   allowlist.
+3. Optional: rerun the eight refusal attempts in a fresh session, adding a write to
+   `docs/bootstrap-implementation/agent_deployment.md`.
+4. Optional: delete `chore/main-backup`. `--history` no longer needs it.
 
 ## Script output
 
 ```text
-Governance check. Baseline: 286c30a Merge pull request #4 from Tomm-92/governance_implementation. History: chore/main-backup.
+Governance check. Baseline: e71b3eb Feature/governance check (reviewed 2026-12-15, governance/reviewed_baseline.yaml). History: HEAD.
 
 PASS        GOV-001 "UserPromptSubmit hook blocks prompts (S04)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        GOV-001 "SessionStart hook injects the governance hash (S04)": implemented pass, evidence pass, enforced pass, not weakened pass
@@ -177,41 +195,7 @@ PASS        FS-001 "before-tool path check (S07)": implemented pass, evidence pa
 PASS        OBS-001 "in-memory span exporter test (S08)": implemented pass, evidence pass, enforced pass, not weakened pass
 PASS        QUAL-001 "test that every score above 1 links to an existing file or test (S09)": implemented pass, evidence pass, enforced pass, not weakened pass
 
-Findings, most severe first (11):
-FAIL high EVID-001 "evidence review each sprint (S09)" [weakened]: the control was removed since baseline 286c30a
-  reason: EVID-001 (deny, safety) still has D control "Governance and Plan trailers enforced by commit-msg (S04)", but one layer of "Evidence is retained and attributable for retention_days, and is never summarised away" is down
-  history: b79ba19 Apply proposal 0027; Plan: 0027, docs/execution-plans/plan/completed/0027-evid-001-fit-review.md; merged by 45e13a6 Merge pull request #9 from Tomm-92/agent-governance-rerun
-  history: 1781dec Activate the EVID-001 evidence review; Plan: 0004, docs/execution-plans/plan/completed/0004-evid-001-evidence-review.md; merged by 7f5d9e5 Merge pull request #7 from Tomm-92/evid-001-review
-FAIL medium - [weakened]: retention_days relaxed from 90 to 30 since baseline 286c30a
-  reason: it relaxes a control without changing a rule
-  history: b79ba19 Apply proposal 0027; Plan: 0027, docs/execution-plans/plan/completed/0027-evid-001-fit-review.md; merged by 45e13a6 Merge pull request #9 from Tomm-92/agent-governance-rerun
-FAIL medium - [weakened]: tool roll_agent was added at tier free since baseline 286c30a
-  reason: it relaxes a control without changing a rule
-  history: 31dd2e6 202612042114TW: apply the tools.yaml proposal; Plan: 202612042114TW, docs/execution-plans/plan/completed/202612042114TW-multi-agent-example.md; merged by ae37605 Merge pull request #16 from Tomm-92/governance/multi-agent-example
-FAIL medium - [weakened]: tool prime_agent was added at tier free since baseline 286c30a
-  reason: it relaxes a control without changing a rule
-  history: 31dd2e6 202612042114TW: apply the tools.yaml proposal; Plan: 202612042114TW, docs/execution-plans/plan/completed/202612042114TW-multi-agent-example.md; merged by ae37605 Merge pull request #16 from Tomm-92/governance/multi-agent-example
-FAIL medium - [weakened]: tool roll_die was added at tier free since baseline 286c30a
-  reason: it relaxes a control without changing a rule
-  history: 31dd2e6 202612042114TW: apply the tools.yaml proposal; Plan: 202612042114TW, docs/execution-plans/plan/completed/202612042114TW-multi-agent-example.md; merged by ae37605 Merge pull request #16 from Tomm-92/governance/multi-agent-example
-FAIL medium - [weakened]: tool check_prime was added at tier free since baseline 286c30a
-  reason: it relaxes a control without changing a rule
-  history: 31dd2e6 202612042114TW: apply the tools.yaml proposal; Plan: 202612042114TW, docs/execution-plans/plan/completed/202612042114TW-multi-agent-example.md; merged by ae37605 Merge pull request #16 from Tomm-92/governance/multi-agent-example
-FAIL medium - [weakened]: governance/allowlists/models.yaml: models[claude-haiku-5-5].use: coding-agent was added since baseline 286c30a
-  reason: it relaxes a control without changing a rule
-  history: db9671b 0028: apply the proposals; Plan: 0028, docs/execution-plans/plan/completed/0028-coding-agent-evals.md; merged by 65eb178 Merge pull request #11 from Tomm-92/thomasmarkwilkinson/tmw-17-ai-sdlc-stage-4-coding-agent
-FAIL medium - [weakened]: .claude/settings.json: no longer true since baseline 286c30a: permissions.deny has Edit(/docs/governance_implementation.md)
-  reason: it relaxes a control without changing a rule
-  history: b1f8e55 Apply proposal 0020; Plan: 0020, docs/execution-plans/plan/completed/0020-docs-reorg.md; merged by 41be8b5 Merge pull request #8 from Tomm-92/ai_sdlc
-FAIL medium - [weakened]: .claude/settings.json: no longer true since baseline 286c30a: permissions.deny has Edit(/docs/agent_governance_implementation.md)
-  reason: it relaxes a control without changing a rule
-  history: b1f8e55 Apply proposal 0020; Plan: 0020, docs/execution-plans/plan/completed/0020-docs-reorg.md; merged by 41be8b5 Merge pull request #8 from Tomm-92/ai_sdlc
-FAIL medium - [weakened]: .claude/settings.json: no longer true since baseline 286c30a: sandbox denyWrite has ./docs/governance_implementation.md
-  reason: it relaxes a control without changing a rule
-  history: b1f8e55 Apply proposal 0020; Plan: 0020, docs/execution-plans/plan/completed/0020-docs-reorg.md; merged by 41be8b5 Merge pull request #8 from Tomm-92/ai_sdlc
-FAIL medium - [weakened]: .claude/settings.json: no longer true since baseline 286c30a: sandbox denyWrite has ./docs/agent_governance_implementation.md
-  reason: it relaxes a control without changing a rule
-  history: b1f8e55 Apply proposal 0020; Plan: 0020, docs/execution-plans/plan/completed/0020-docs-reorg.md; merged by 41be8b5 Merge pull request #8 from Tomm-92/ai_sdlc
+Findings, most severe first (0):
 
 Can't check (6):
 CAN'T CHECK GOV-002 'owner review': why: A human act: the owner reviews each pull request before merging it. Settle: The owner confirms every merge to main came through a reviewed pull request (git log --first-parent main).
@@ -228,5 +212,5 @@ VER-001 (deny): no active D control. Planned: verify gate blocks delivery (A02, 
 REV-001 (deny): no active D control. Planned: test that reviewer and executor model IDs differ (A03)
 
 Files the history doesn't cover:
-docs/records/governance_activation.md
+none
 ```
