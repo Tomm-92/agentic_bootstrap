@@ -48,8 +48,24 @@ Several open items look like they could block a deployment:
 Each of these may be a blocker, a condition or nothing. That is the question this change
 answers.
 
+**The deployment being assessed.** The owner intends to deploy `dice-prime` to the
+`acme` client deliberately, as a non-production test of the deployment pipeline. That
+means deploying without `agent_governance.md`, provided this review finds no significant
+risk in doing so. The review answers that question first.
+
 ## Proposed outcome
 
+- **A risk judgement for the pipeline test.** The report says whether deploying
+  `dice-prime` without `agent_governance.md` carries any significant risk. For each
+  control that file would add (the planned controls in phases A01 to A05), and for each
+  other open gap, it gives:
+  - the risk the control or gap covers;
+  - whether this deployment actually runs into that risk;
+  - whether the risk is significant, and why.
+
+  With no significant risk, the unmet prerequisite becomes a condition the owner waives
+  in writing, not a blocker. With any significant risk, it stays a blocker, and the report
+  says what would remove the risk.
 - **One readiness report** at `docs/records/deployment_readiness.md`, dated and tied to a
   commit on `main` and a governance hash. It gives one of three verdicts: `ready`,
   `ready with conditions` or `not ready`. Every blocker and condition carries its rule ID,
@@ -117,28 +133,41 @@ answers.
    - an owner condition recorded as required "before the first deployment".
 
    A *condition* is a gap the owner can accept in writing, such as a tracker row marked
-   "before production" when this deployment isn't production. Everything else is a note.
-2. **Do planned controls for risks dice-prime doesn't carry block it?** SBX-001, VER-001,
+   "before production", since this deployment isn't production. The unmet
+   `agent_governance.md` prerequisite is a condition if the risk judgement finds no
+   significant risk, and a blocker otherwise. Everything else is a note.
+2. **What makes a risk significant for this pipeline test?** Recommendation: a risk is
+   significant if, in this deployment, it could plausibly:
+   - send prompts, sessions, traces or credentials anywhere outside the allowlisted sinks
+     (DATA-001, SEC-002);
+   - let a caller without a valid token reach the agent, or reach another caller's
+     session;
+   - spend on the model with no bound the owner has approved (COST-001);
+   - let the agent call a tool or reach a target outside `tools.yaml`, or write anywhere
+     (TOOL-001, FS-001);
+   - leave a session without its evidence trail or governance hash (EVID-001, GOV-005).
+
+   A gap that only reduces quality or visibility, such as a missing dashboard, is a
+   condition or a note, not a significant risk.
+3. **Do planned controls for risks dice-prime doesn't carry block it?** SBX-001, VER-001,
    SPEC-001 and FS-001's output storage cover generated content and file output, and
    dice-prime produces neither. Recommendation: mark each `not applicable` with the
    reason. A planned control then blocks only if the agent exercises its risk. MODEL-001's
    eval gate and DATA-001's ORR sign-off apply to any agent, so they are judged on their
    merits.
-3. **Is the `agent_governance.md` prerequisite a blocker for the example agent?** It has
-   never been run for `dice-prime`, and the only run was for a test agent that won't be
-   merged. Recommendation: report it as unmet and as a blocker, as `agent_deployment.md`
-   states it. The report also lists which controls that file would add, and which of them
-   matter for `dice-prime`. If the owner wants to deploy the example deliberately, for
-   instance as a pipeline test, they can waive the prerequisite as an owner action. The
-   report doesn't make that call.
-4. **Is "deployment" here production, or a first non-production deployment to the `acme`
-   client?** This decides whether "before production" tracker rows are blockers or
-   conditions. Recommendation: assess for a first, non-production deployment to `acme`,
-   and list separately what production would add.
-5. **Is the report a one-off, or replaced on each review?** Recommendation: one file,
+4. **Is the report a one-off, or replaced on each review?** Recommendation: one file,
    replaced on each review, as `governance-check.md` is. Git keeps earlier reviews.
    Turning the review into a skill is out of scope, because `.claude/skills/` is
    protected.
-6. **Should the owner batch include paid checks**, such as `pytest -m integration` and a
+5. **Should the owner batch include paid checks**, such as `pytest -m integration` and a
    `--real` session? The owner chose a free batch. Recommendation: leave them out, and
    report "Cost per session" as unproven: it is a 1 in `quality_score.md`.
+
+**Settled by the owner on 2026-12-16:**
+
+- **The agent under review** is `dice-prime` as it is on `main`. The CSV-report agent is
+  out of scope.
+- **The deployment** is a deliberate, non-production pipeline test to `acme`. The owner
+  will waive the `agent_governance.md` prerequisite if the risk judgement finds no
+  significant risk. The report gives the judgement, and the owner makes the waiver. The
+  report lists separately what a production deployment would add.
