@@ -136,30 +136,17 @@ risk in doing so. The review answers that question first.
    "before production", since this deployment isn't production. The unmet
    `agent_governance.md` prerequisite is a condition if the risk judgement finds no
    significant risk, and a blocker otherwise. Everything else is a note.
-2. **What makes a risk significant for this pipeline test?** Recommendation: a risk is
-   significant if, in this deployment, it could plausibly:
-   - send prompts, sessions, traces or credentials anywhere outside the allowlisted sinks
-     (DATA-001, SEC-002);
-   - let a caller without a valid token reach the agent, or reach another caller's
-     session;
-   - spend on the model with no bound the owner has approved (COST-001);
-   - let the agent call a tool or reach a target outside `tools.yaml`, or write anywhere
-     (TOOL-001, FS-001);
-   - leave a session without its evidence trail or governance hash (EVID-001, GOV-005).
-
-   A gap that only reduces quality or visibility, such as a missing dashboard, is a
-   condition or a note, not a significant risk.
-3. **Do planned controls for risks dice-prime doesn't carry block it?** SBX-001, VER-001,
+2. **Do planned controls for risks dice-prime doesn't carry block it?** SBX-001, VER-001,
    SPEC-001 and FS-001's output storage cover generated content and file output, and
    dice-prime produces neither. Recommendation: mark each `not applicable` with the
    reason. A planned control then blocks only if the agent exercises its risk. MODEL-001's
    eval gate and DATA-001's ORR sign-off apply to any agent, so they are judged on their
    merits.
-4. **Is the report a one-off, or replaced on each review?** Recommendation: one file,
+3. **Is the report a one-off, or replaced on each review?** Recommendation: one file,
    replaced on each review, as `governance-check.md` is. Git keeps earlier reviews.
    Turning the review into a skill is out of scope, because `.claude/skills/` is
    protected.
-5. **Should the owner batch include paid checks**, such as `pytest -m integration` and a
+4. **Should the owner batch include paid checks**, such as `pytest -m integration` and a
    `--real` session? The owner chose a free batch. Recommendation: leave them out, and
    report "Cost per session" as unproven: it is a 1 in `quality_score.md`.
 
@@ -171,3 +158,15 @@ risk in doing so. The review answers that question first.
   will waive the `agent_governance.md` prerequisite if the risk judgement finds no
   significant risk. The report gives the judgement, and the owner makes the waiver. The
   report lists separately what a production deployment would add.
+- **A significant risk** is one that, in this deployment, could plausibly:
+  - send prompts, sessions, traces or credentials anywhere outside the allowlisted sinks
+    (DATA-001, SEC-002);
+  - let a caller without a valid token reach the agent, or reach another caller's
+    session;
+  - spend on the model with no bound the owner has approved (COST-001);
+  - let the agent call a tool or reach a target outside `tools.yaml`, or write anywhere
+    (TOOL-001, FS-001);
+  - leave a session without its evidence trail or governance hash (EVID-001, GOV-005).
+
+  A gap that only reduces quality or visibility, such as a missing dashboard, is a
+  condition or a note, not a significant risk.
