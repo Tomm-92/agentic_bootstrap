@@ -1,8 +1,8 @@
 # Spec 202612160904TW: deployment-readiness-review
 
 Intent: [202612160904TW-deployment-readiness-review](../intent/202612160904TW-deployment-readiness-review.md)
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Tom Wilkinson, 2026-12-16
 
 This spec defines a review and its report. It changes no code, config, governance or
 deploy file. "The deployment" means what the intent settled: `dice-prime`, as it is on
