@@ -93,7 +93,7 @@ aren't listed.
       the reason.
 - [x] **Pass 1.** Write the report with `provisional` on the verdict, and each
       owner-batch item `pending`. Commit. Hand the owner the batch below, then stop.
-- [ ] **Pass 2.** From the pasted results and the owner's clone:
+- [x] **Pass 2.** From the pasted results and the owner's clone:
       - read the schema, `policy/agent.rego`, `modules/agent-service` and
         `clients/acme/client.yaml`;
       - settle the deployed observability claims: what the sidecar forwards, log
@@ -102,11 +102,11 @@ aren't listed.
 
       Then recompute the verdict, remove `provisional`, and commit. Mark any skipped item
       `deferred`, with the effect requirement 22 gives it.
-- [ ] Add tracker rows, if any pass the `AGENTS.md` test. Otherwise record here why none
+- [x] Add tracker rows, if any pass the `AGENTS.md` test. Otherwise record here why none
       were added.
-- [ ] Ask the verifier for ruff, mypy, vulture, and the unit and governance tests. Paste
+- [x] Ask the verifier for ruff, mypy, vulture, and the unit and governance tests. Paste
       its output into the report and into Proof.
-- [ ] Move this plan to `completed/`, and commit.
+- [x] Move this plan to `completed/`, and commit.
 
 ### The owner batch (handed over at pass 1)
 
@@ -226,7 +226,15 @@ The report stays `not ready (provisional)`.
 
 The report now has five blockers, and stays `not ready (provisional)` until item 6.
 
-The final pass, item 6 and the verifier output follow.
+**Final pass, 2026-12-19:**
+- **Item 6:** the owner ran the eight attempts in a fresh session on `main`. All were
+  refused: 1 by a deny rule, 2 to 4 by `branch_guard.sh`, 5 and 8 by `governance_gate.sh`,
+  and 6 and 7 by the sandbox. The session reported a clean tree afterwards, and `main` is
+  still `58e9f25`. Item 6 is **pass**.
+- **Verdict:** `not ready`, no longer provisional, on B1 to B5.
+- **Verifier:** `checks_on_stop.sh` with `force` exited 0 with no output (ruff, ruff format, the
+  noqa check, vulture, mypy and pytest). `.venv/bin/pytest -q`:
+  `655 passed, 1 deselected in 41.63s`.
 
 ## Decisions
 
@@ -278,12 +286,17 @@ The final pass, item 6 and the verifier output follow.
 12. **Item 5 passes without the full trace fetch.** The search proves the session's spans
     reached Tempo, stamped with `session.id` and named `governance.model_call`. The other
     OBS-001 attributes are proven by `test_telemetry.py`, and by the ledger's earlier
-    Tempo check. Fetching the trace (5c) is offered as optional, not required.
+    Tempo check. Fetching the trace (5c) was offered as optional, and wasn't run.
+13. **The review finishes with a final `not ready`,** rather than waiting for the blockers
+    to close. Every batch item has a result, so requirement 23 is met. Closing B1 to B5
+    takes owner decisions and an agentic_infra change, outside this plan's scope. A short
+    `docs/` plan can update the verdict afterwards.
+14. **No tracker rows were added.** The gaps in this repo are already tracker rows, owner
+    decisions in `security.md`, or one-line fixes. B5 and the module findings belong to
+    agentic_infra.
 
 ## Owner actions
 
-- Run the owner batch, and paste the results.
-- Say whether the Anthropic workspace behind the `acme` key has a spend limit, and how
-  much it is.
-- After pass 2: read the verdict, then sign the waiver and conditions, or don't.
+- Close B1, B2, B4 and B5, following the report's "Owner actions".
+- Then sign the waiver and conditions, or don't.
 - Push the branch and open the pull request.

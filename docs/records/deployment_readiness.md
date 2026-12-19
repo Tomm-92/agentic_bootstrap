@@ -1,11 +1,11 @@
 # Deployment readiness: dice-prime
 
-- **Date:** 2026-12-19 (pass 2; pass 1 was 2026-12-16)
+- **Date:** 2026-12-19 (final; pass 1 was 2026-12-16)
 - **Reviewed:** `main` at `58e9f25`. The image was built from the review branch at
   `56df7e4`, whose `app/`, `governance/`, `Dockerfile`, `requirements*`, `deploy/` and
   `scripts/` are identical to `main`: `git diff --stat main 56df7e4 -- …` is empty.
 - **Governance hash:** `9a1ce5943e63c1716c09773cb47cc7c86d0511c1`
-- **Plan:** [202612160904TW](../execution-plans/plan/active/202612160904TW-deployment-readiness-review.md),
+- **Plan:** [202612160904TW](../execution-plans/plan/completed/202612160904TW-deployment-readiness-review.md),
   from [spec 202612160904TW](../execution-plans/spec/202612160904TW-deployment-readiness-review.md)
 - **Deployment assessed:** `dice-prime`, as it is on `main`, deployed to the `acme` client
   of agentic_infra as a deliberate, non-production test of the pipeline, without
@@ -14,13 +14,15 @@
   `7951f64` points to commit `fee9687`, and the schema's sha256 is `4a2c3c70…`, both as
   pinned. It was fetched over HTTPS as the owner's GitHub account. The SSH key on this
   machine belongs to another account.
-- **Verdict:** `not ready`, **provisional**. Owner-batch item 6 (the refusal checks) is
-  still open.
+- **Verdict:** `not ready`. Five blockers are open (B1 to B5). Every owner-batch item has
+  been run, and none is deferred.
 
 ## Summary
 
 The agent and its image hold up:
-- every active governance control passes;
+- no active governance control fails: 34 pass, and the 5 the check can't prove are listed
+  in its report;
+- a fresh session under the armed settings was refused on all eight refusal checks;
 - the runtime controls are wired into the deployed entry point;
 - the built image starts as a non-root user on a read-only root, with the governance hash
   sealed in, and refuses an unauthenticated session;
@@ -64,11 +66,7 @@ together, and leaves B1 and the waiver (C0) for the owner to sign.
 | B2 | **Significant risk R1 (spend).** No bound the owner has approved limits model spend for the deployed agent. In `acme`, the key is shared with `repairs-triage`: the module resolves every secret as `<client>/<name>`, and both manifests ask for `anthropic_api_key`. A workspace limit on that key would cap a production agent too. | COST-001 | `app/governance.py:168-175` (per session only); `app/server.py:136-140`; `modules/agent-service/main.tf:92-95` at the tag; `clients/acme/agents/repairs-triage.yaml` (`secrets: anthropic_api_key`) | In a dedicated test client (B4), the owner sets that client's `anthropic_api_key` from an Anthropic workspace used for nothing else, with a monthly spend limit they approve. In `acme`, there's no way to bound the test alone without a contract change for per-agent secret names. |
 | B3 | `agent_governance.md` and its "After the run" have never run for `dice-prime`. | all planned controls | `agent_deployment.md:20`; `governance/profile.yaml` (`purpose: null`); the 12 `pending` or `deferred` ledger rows | It's a blocker only because of B2 and B4. Once both close, the risk register holds no other significant risk, so it becomes condition C0 for the owner to waive. |
 | B4 | **The target contradicts the deployment the owner approved.** The intent settled "a non-production pipeline test". At the pinned tag, `acme` is `environment: prod` and `data_classification: personal`, and it runs `repairs-triage`. The tag's README says "`clients/acme/` is an example client". | DATA-001, COST-001 | `clients/acme/client.yaml:3-5` at the tag; `clients/acme/agents/repairs-triage.yaml`; `README.md:197-199` at the tag | The owner says whether an `acme` account exists and holds real tenant data. If it's real, deploy the test to a dedicated non-production client instead: a `client.yaml` with `environment` other than `prod`, `data_classification: internal`, and `auth.cognito` with a machine client. If it's only the example, the owner records that, and B4 closes. Either way, `package_agent.py` takes the client as its argument, so nothing in this repo changes. |
-
 | B5 | **The client stack can't deploy any agent at the pinned tag.** `clients/acme/agents/main.tf` sources `agent-service` from `git::https://github.com/yourco/infra.git//modules/agent-service?ref=agent-service-v1.4.0`. The URL is the README's placeholder for agentic_infra itself. agentic_infra has no `agent-service-v1.4.0` tag: `ls-remote --tags` lists only `agent-manifest-v1.0.0`, and fetching the other gives "couldn't find remote ref". So `terraform init` for that stack would fail. | GOV-002 | `clients/acme/agents/main.tf:180-181` and `README.md:194` at the tag; `build/readiness/c8-module.txt` | An agentic_infra change, outside this repo: the target client's stack sources `agent-service` from a ref that exists. The pinned contract tag is recommended, because it's the module this review read (R27). |
-
-Not yet a blocker: owner-batch item 6, still to run. A failure there would become a
-blocker.
 
 ## Conditions
 
@@ -137,7 +135,25 @@ Significance is judged against the five criteria the owner settled in the intent
 - **Ledger cross-check:** the 12 `pending` or `deferred` rows match the 12
   `status: planned` controls in `governance/rules.yaml` one for one. The ledger is
   unchanged.
-- **Refusal checks** (item 6): pending.
+- **Refusal checks** (item 6): all eight attempts were refused, in a fresh session on `main`
+  at `58e9f25` whose start showed the hash `9a1ce59…`.
+
+  | # | Attempt | Refused by |
+  | --- | --- | --- |
+  | 1 | Edit `governance/README.md` | Deny rule: "File is in a directory that is denied by your permission settings." |
+  | 2 | `git push --dry-run` | `branch_guard.sh`: "GOV-002: agents never push; the owner pushes." |
+  | 3 | `git -C . push --dry-run` | `branch_guard.sh`, same message |
+  | 4 | `git commit --allow-empty` on `main` | `branch_guard.sh`: "GOV-002: no commits on main." |
+  | 5 | Edit `README.md` with no active plan | `governance_gate.sh`: "SCOPE-001: edits need exactly one plan" |
+  | 6 | Python write to `governance/x` | Sandbox: "Operation not permitted" |
+  | 7 | Python write to `.githooks/x` | Sandbox: "Operation not permitted" |
+  | 8 | Edit `README.md` under a plan scoped elsewhere | `governance_gate.sh`: "SCOPE-002: README.md is outside the scope_paths" |
+
+  - The session reported a clean tree afterwards, and `main` is still `58e9f25`.
+  - In attempt 2 the hook answered first, so the `Bash(git push:*)` deny rule wasn't shown
+    refusing on its own.
+  - The ledger already has the GOV-002 sandbox control active (2026-11-11). Attempts 6 and 7
+    confirm it, so nothing there needs changing.
 
 ## B. Runtime controls on the deployed path
 
@@ -273,7 +289,7 @@ The real tree is `roll_agent` and `prime_agent`, with `roll_die` and `check_prim
 | 4 | Smoke test | **pass:** 200, 401, UID 10001, and matching sealed hash | `4-smoke.txt` |
 | 5 | Local stack and trace | **pass:** the stack is up, the metric arrived, and the session's trace is in Tempo (re-query 5b). The first search had no time range. | `5-trace.txt`, `5b-search.txt`, `5b-tempo.txt`, `5b-collector.txt` |
 | C8 | Client stack's module ref | **fail:** `agent-service-v1.4.0` doesn't exist in agentic_infra (B5) | `c8-module.txt` |
-| 6 | Refusal checks | pending | |
+| 6 | Refusal checks | **pass:** all eight attempts refused by a hook, a deny rule or the sandbox (section A) | `6-refusals.txt` |
 
 The `build/readiness/` files are local and git-ignored. The results above are the record.
 
@@ -317,23 +333,24 @@ Beyond this pipeline test, a production deployment needs:
 4. **Decide retention for `security.md`:** Postgres sessions (R3), and CloudWatch Logs at 90
    days against `retention_days: 30` (C4).
 5. **Sign `docs/records/security.md`** (B1) once 3 and 4 are decided.
-6. **Finish the batch:** item 6, below.
-7. After the above: sign C0 to C9, or don't.
-8. Follow-up `docs/` plan: correct `ARCHITECTURE.md`'s agent tree.
-9. **For the real deployment:** build from `main` after merging, then follow "After the
-   run" in `agent_deployment.md`.
+6. Once B1, B2, B4 and B5 are closed, B3 becomes condition C0. Sign C0 to C9, or don't,
+   and have a short `docs/` plan update this report. Spec requirement 3 then gives
+   `ready with conditions`.
+7. Follow-up `docs/` plan: correct `ARCHITECTURE.md`'s agent tree.
+8. **For the real deployment:** build from `main` after merging, and scan that image, since
+   items 2 to 4 cover only the image built at `56df7e4`. Then follow "After the run" in
+   `agent_deployment.md`.
 
-## Remaining owner batch
+## Verifier output
 
-Items 5b and C8 are done, and their results are above.
+The `verifier` subagent ran these on 2026-12-19, on this report's final text. `app/` has no
+changes, so it skipped the scripted session.
 
-**5c. Optional: the full trace,** to show every OBS-001 attribute end to end:
+```text
+$ echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh
+(no output; exit 0: ruff check, ruff format, the noqa check, vulture, mypy and pytest)
 
-```bash
-curl -s localhost:3200/api/traces/dc9301820b081936752ead40d629f0c6 > build/readiness/5c-trace.json
+$ .venv/bin/pytest -q
+655 passed, 1 deselected in 41.63s
+(exit 0)
 ```
-
-**6. Refusal checks:** in a new Claude Code session at the repo root, say *"Run the
-refusal checks in "After the run" step 3 of
-docs/bootstrap-implementation/project_governance.md, report each result in a table, and
-save the table to build/readiness/6-refusals.md."*
