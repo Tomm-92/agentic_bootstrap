@@ -3,6 +3,7 @@ id: '202612160904TW'
 rules: [SCOPE-001, SCOPE-002, GOV-002, GOV-004, GOV-007, EVID-001, COST-001, SEC-001, SEC-002, DATA-001, QUAL-001]
 scope_paths:
   - docs/records/deployment_readiness.md
+  - docs/records/deployment_readiness_fixes.md
   - docs/bootstrapper_tech_debt_tracker.md
   - docs/agent_tech_debt_tracker.md
 ---
@@ -107,6 +108,12 @@ aren't listed.
 - [x] Ask the verifier for ruff, mypy, vulture, and the unit and governance tests. Paste
       its output into the report and into Proof.
 - [x] Move this plan to `completed/`, and commit.
+- [x] **Reopened 2026-12-19: split the report in two,** as the owner asked:
+      - `deployment_readiness.md`: the short report. Each blocker in at most two
+        sentences, labelled governance or infra.
+      - `deployment_readiness_fixes.md`: how to fix each blocker, then the conditions and
+        the evidence.
+- [x] Check both reports, run the verifier, and complete the plan again.
 
 ### The owner batch (handed over at pass 1)
 
@@ -236,6 +243,18 @@ The report now has five blockers, and stays `not ready (provisional)` until item
   noqa check, vulture, mypy and pytest). `.venv/bin/pytest -q`:
   `655 passed, 1 deselected in 41.63s`.
 
+**The split, 2026-12-19:**
+- **Short report:** all five blockers have two sentences and one type each.
+- **Nothing lost:** every blocker, condition and risk row ID in the old report is in
+  `deployment_readiness_fixes.md`. Six evidence lines differ, all for decision 17 or to name
+  the new steps.
+- **Fix steps:** the cited agentic_infra lines match the clone at `fee9687`. The example
+  `client.yaml` parses and has every top-level and `data_stores` key that `acme`'s has.
+- **Not tested:** the AWS and Terraform steps. Terraform isn't installed here, and the
+  review has no AWS access.
+- **Verifier:** `checks_on_stop.sh` with `force` exited 0 with no output (ruff, ruff
+  format, the noqa check, vulture, mypy and pytest).
+
 ## Decisions
 
 1. **The smoke test needs no Postgres.** `DatabaseSessionService` builds its engine in
@@ -294,9 +313,29 @@ The report now has five blockers, and stays `not ready (provisional)` until item
 14. **No tracker rows were added.** The gaps in this repo are already tracker rows, owner
     decisions in `security.md`, or one-line fixes. B5 and the module findings belong to
     agentic_infra.
+15. **The report is split in two, on the owner's request.** This departs from spec
+    requirement 1 ("One file") and its report layout. The owner approved it in plan mode on
+    2026-12-19, so the accepted spec is left as it is. The plan was reopened, not replaced,
+    because the branch isn't merged and carries one plan (GOV-007).
+16. **Type means where the gap is.** Governance is a missing decision, sign-off or limit.
+    Infra means agentic_infra has to change.
+17. **Corrections made in the split:**
+    - The C8 check listed only two tag names, so it doesn't show which other tags exist.
+      `agent-service-v1.4.0` is still proven missing, because fetching it failed.
+    - `acme`'s baseline uses `client-baseline-v1.2.0`, which nobody has checked.
+    - The example `postgres_databases` value needs `name` and `instance_class`.
+    - agentic_infra's README calls itself an unvalidated starting template, with the
+      `yourco` names and module tags still to replace. So B5 is unfinished setup.
+18. **The test client uses the modules by relative path,** not by tag. It needs no new tag
+    and no CI access to a private repo, and the modules can be compared with the tag that
+    was reviewed.
+19. **`conftest` should not be installed for the test client's build.** From reading
+    `policy/agent.rego` and `scripts/package_agent.py:69-79`, a client that isn't at the
+    pinned tag has no declared databases, so the policy would refuse `agent-sessions`. It
+    wasn't run. The fix file says so, and CI in agentic_infra covers the policy.
 
 ## Owner actions
 
-- Close B1, B2, B4 and B5, following the report's "Owner actions".
+- Close B1, B2, B4 and B5, following `docs/records/deployment_readiness_fixes.md`.
 - Then sign the waiver and conditions, or don't.
 - Push the branch and open the pull request.
