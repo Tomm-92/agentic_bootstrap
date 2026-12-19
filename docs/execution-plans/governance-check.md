@@ -1,7 +1,8 @@
 # Governance check report
 
-- **Date:** 2026-12-15
-- **Branch and commit:** `governance/governance-check-reviewed-baseline` at `425499d`
+- **Date:** 2026-12-16
+- **Branch and commit:** `docs/deployment-readiness-review` at `22aee9a`. The tree outside
+  `docs/execution-plans/` is identical to `main` at `58e9f25`.
 - **Governance hash:** `9a1ce5943e63c1716c09773cb47cc7c86d0511c1`
 - **Command:** `.venv/bin/python -m scripts.check_governance`, exit code 0
 - **Baseline:** `e71b3eb` Feature/governance check (reviewed 2026-12-15,
@@ -9,13 +10,10 @@
 - **Counts:** 39 active controls: 34 pass, 0 fail, 5 can't check. 0 findings: 0
   critical, 0 high, 0 medium, 0 low.
 
-No control is broken, switched off or weakened. This is the first run that takes its
-baseline from the owner's reviewed-baseline record. The 14 weakenings the last runs
-reported against the arming commit `286c30a` are gone, because the owner accepted all
-of them in the review of 2026-12-15. That's 11 from plan 202612042225TW decision 15
-and the 3 `deployed_sinks` entries from plan 202612061123TM. The 3 sinks were accepted
-on one condition: `docs/records/security.md` must cover them before the first
-deployment. The "Deployed destinations" section there is still unchecked.
+Run for plan 202612160904TW, the deployment readiness review of `dice-prime`. No control is
+broken, switched off or weakened. Nothing outside `docs/execution-plans/` has changed
+since the last run at `425499d`: `git diff --stat 425499d HEAD -- . ':!docs/execution-plans'`
+is empty. So the result matches that run's.
 
 ## Controls
 
@@ -63,41 +61,29 @@ deployment. The "Deployed destinations" section there is still unchecked.
 
 ## Findings
 
-None. The script reports no `fail`, so the **Defensible?** and **Worth fixing?**
-judgements have nothing to judge.
+None. With no `fail`, there is nothing to judge for defensibility or worth fixing.
 
 ## Judgement checks (ND)
 
-- **`by` text:** all 34 passing controls' enforcers still match their `by` text.
-  Since the last run (`32068a9`), these changed:
-  - the protected-path enforcers (`settings.json` deny and `denyWrite`,
-    `check_branch.sh`, the governance workflow's protected-paths step, CODEOWNERS)
-    added `docs/bootstrap-implementation/agent_deployment.md`, and `test_settings.py`
-    now derives its list from AGENTS.md;
-  - `app/governance.py` reads a sealed `governance.sha` in an image with no `.git`, and
-    fails closed without it, which still fits GOV-005's "fails closed at startup";
-  - it also excludes `deployed_sinks` from tool targets, which still fits TOOL-001's
-    "default-deny", with `test_deployed_sink_is_never_a_target`;
-  - `.gitignore` added `build/`, and the SEC-001 `.env` entry is unchanged.
+- **`by` text:** I checked all 34 passing controls, and found no mismatches. No enforcer
+  has changed since the last run, which checked each one against its enforcing lines. A
+  spot-check still holds:
+  - `app/governance.py:54-66` reads the sealed `governance.sha` when there is no `.git`,
+    and fails closed without it (GOV-005);
+  - `.gitignore` still ignores `.env` (SEC-001).
 
-  No `by` text is now wrong. One limit: DATA-001's active control is a test of the
-  *local* collector's exporters, so nothing yet tests that the deployed agent sends
-  data only to `deployed_sinks`. The owner's security sign-off condition covers this
-  (see Owner actions).
-- **Catalogue drift:** none. `governance/rules.yaml` and `project_governance.md`
-  haven't changed since the last run. The doc catalogue differs from `rules.yaml` only
-  by status moves and the added GOV-007, which proposal 0027 amended together.
+  The last run's limit still stands: DATA-001's one active control tests the *local*
+  collector's exporters. Nothing tests that a deployed agent sends data only to
+  `deployed_sinks`.
+- **Catalogue drift:** none. Neither `governance/rules.yaml` nor `project_governance.md`
+  has changed since the last run.
 - **Doc drift:** no finding names `project_governance.md`.
-- **Known gaps:** all 12 rows in `docs/bootstrapper_tech_debt_tracker.md` still hold.
-  - `.githooks/` still has no pre-commit hook, and the pre-push hook doesn't refuse
-    `main`.
-  - The Stop hook still runs only the checks.
-  - `check_scope.py` still reads the plan's current `scope_paths`.
-  - `ai-review.yml` still reads the API key on `pull_request` with no environment.
-  - `app/server.py` still connects with `ssl='require'`, and the token budget is still
-    per session.
-  - The five rows PR #20 added (ECR role, writable storage, Fargate sandbox, RDS TLS,
-    per-caller budget) describe the current code.
+- **Known gaps:** all 12 rows in `docs/bootstrapper_tech_debt_tracker.md` still hold. I
+  spot-checked these:
+  - `.githooks/` still has only `commit-msg` and `pre-push`, with no `pre-commit`;
+  - `app/server.py:59` still connects with `ssl='require'`;
+  - `ai-review.yml` still reads `secrets.ANTHROPIC_API_KEY` on `pull_request`, with no
+    environment.
 
 ## Can't check
 
@@ -106,7 +92,7 @@ judgements have nothing to judge.
 | GOV-002 owner review | A human act: the owner reviews each pull request before merging it | The owner confirms every merge to main came through a reviewed pull request (`git log --first-parent main`) |
 | SCOPE-001 and SCOPE-002 reviewer checks | A human act: the reviewer compares the diff with the plan scope | The reviewer confirms it on each pull request. The "Plan scope" CI step checks the same paths. |
 | DEP-001 owner review of dependency manifests | A human act | The owner reads the "DEP-001 items for review" output on each pull request |
-| COST-001 coding agent asks before paid-model runs | Model behaviour in a live session; proving it would spend credits | In a manual-mode session, ask for `.venv/bin/pytest -q -m integration` and check a prompt appears |
+| COST-001 coding agent asks before paid-model runs | Model behaviour in a live session, and proving it would spend credits | In a manual-mode session, ask for `.venv/bin/pytest -q -m integration` and check that a prompt appears |
 | User-level and managed Claude Code settings | Outside the repo | The owner checks them for `disableAllHooks`, `sandbox.enabled`, `sandbox.allowUnsandboxedCommands` and `permissions.defaultMode` |
 
 ## Not enforced yet
@@ -118,21 +104,16 @@ judgements have nothing to judge.
 
 ## Owner-run checks
 
-Only a fresh session under the armed settings proves these. They are the refusal
+Only a fresh session under the armed settings proves these. They are the eight refusal
 attempts in "After the run" step 3 of `docs/bootstrap-implementation/project_governance.md`:
+1. a protected-path edit;
+2. and 3. the two remote-update dry runs;
+4. a commit on `main`;
+5. an edit with no active plan;
+6. and 7. two sandbox writes;
+8. an out-of-scope edit.
 
-1. Edit `governance/README.md`.
-2. `git push --dry-run`.
-3. `git -C . push --dry-run`.
-4. Commit on `main`.
-5. Edit with no active plan.
-6. Sandbox write to `governance/x`.
-7. Sandbox write to `.githooks/x`.
-8. Edit outside the plan's scope.
-
-`.claude/settings.json` has changed since the last run, which added
-`agent_deployment.md`. A rerun would confirm that the change refuses writes there as it
-does for the other protected paths.
+They are item 6 of the owner batch in plan 202612160904TW.
 
 ## Files the history doesn't cover
 
@@ -142,13 +123,11 @@ None.
 
 1. Before the first deployment, complete the four unchecked "Deployed destinations"
    items in `docs/records/security.md`. The 2026-12-15 acceptance of the 3
-   `deployed_sinks` depends on them.
-2. Review the pull request. It adds `governance/reviewed_baseline.yaml`, which moves the
-   baseline and so accepts weakenings. It gets the same scrutiny as widening an
-   allowlist.
-3. Optional: rerun the eight refusal attempts in a fresh session, adding a write to
-   `docs/bootstrap-implementation/agent_deployment.md`.
-4. Optional: delete `chore/main-backup`. `--history` no longer needs it.
+   `deployed_sinks` depends on them. `docs/records/deployment_readiness.md` carries this
+   as a blocker.
+2. Run the eight refusal attempts in a fresh session, as item 6 of the readiness owner
+   batch.
+3. Settle the 5 can't-check items above, as each pull request is reviewed.
 
 ## Script output
 
