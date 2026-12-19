@@ -333,6 +333,12 @@ The report now has five blockers, and stays `not ready (provisional)` until item
     `policy/agent.rego` and `scripts/package_agent.py:69-79`, a client that isn't at the
     pinned tag has no declared databases, so the policy would refuse `agent-sessions`. It
     wasn't run. The fix file says so, and CI in agentic_infra covers the policy.
+20. **B4 is reworded, and stays a blocker.** The report said the owner "approved a
+    non-production test". "Non-production" was the review's wording in the intent. The
+    owner's own words were a deliberate deployment to test the pipeline. They confirmed on
+    2026-12-19 that it is "a test to make sure what we have is ready to be deployed to aws".
+    The report also said `acme` holds personal data. Its config is only classified for it,
+    and nobody has checked that the account exists.
 
 ## Owner actions
 
