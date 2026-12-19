@@ -197,7 +197,25 @@ The exact commands for items 4 and 5 are written out in full at pass 1.
 
   Owner batch: all 6 items pending.
 
-Pass 2, the owner-batch results and the verifier output follow.
+**Pass 2 (partial), 2026-12-19.** The owner ran items 1 to 5 with output to
+`build/readiness/`, which git ignores:
+- **Item 1:** the tag `7951f64` resolves to `fee9687`, and the schema sha256 is
+  `4a2c3c70…`. Both match the pin.
+- **Item 2:** `agents/dice-prime:2026.12.16-56df7e42d508`, exit 0. conftest is not
+  installed.
+- **Item 3:** CRITICAL exit 0. 67 HIGH: 62 Debian and 5 in the base image's bundled Python
+  packages. Base digest `f57c4c23…`.
+- **Item 4:** `healthz 200`, `no-token 401`, `uid 10001`, and sealed hash = expected =
+  `9a1ce59…`.
+- **Item 5:** the stack is up, and `governance_session_tokens` is in Prometheus. The Tempo
+  search returned `{"traces":[]}`, so a re-query (5b) is pending.
+- **Item 6:** pending.
+
+Reading the contract at the tag added B4 (the `acme` client is `prod` and `personal`, and
+the README calls it an example) and conditions C1 to C9, and settled R8 (ECS Exec off).
+The report stays `not ready (provisional)`.
+
+The final pass, the remaining owner-batch results and the verifier output follow.
 
 ## Decisions
 
@@ -221,6 +239,25 @@ Pass 2, the owner-batch results and the verifier output follow.
      `security.md`;
    - concurrent messages overshooting the budget is part of the existing per-caller
      budget row.
+7. **The contract was fetched over HTTPS as the owner's GitHub account.** The machine's
+   SSH key authenticates as a different account, which can't read agentic_infra, so the
+   owner set `url."https://github.com/".insteadOf "git@github.com:"` in their global git
+   config. The pinned commit and sha256 checks are unchanged, so the transport doesn't
+   weaken the contract check.
+8. **B4 is a blocker because it contradicts the approved premise, not because it's a
+   significant risk.** Under the five criteria, deploying into a `prod` client holding
+   personal data isn't itself significant: no data leaves the allowlist, and no caller
+   reaches another's session. But the intent approved a *non-production* test, and the
+   review can't call `acme` non-production while its `client.yaml` says `prod`. Its
+   practical effect, a key shared with a production agent, is carried by R1 and B2.
+9. **The Python HIGH findings are attributed to the base image, not the agent.** The
+   agent's own `urllib3-2.8.0.dist-info` scans clean, and trivy warned that it used a
+   third-party SBOM. The exact file for each of the 5 isn't shown in the table output, so
+   C7 states the attribution with that evidence, and asks the owner to acknowledge all 67
+   either way.
+10. **Deployed-path claims are scoped to the module at the tag (C8).** `acme`'s stack
+    sources `agent-service` from a placeholder URL at `agent-service-v1.4.0`, so the review
+    asks the owner to compare the two, rather than assuming they match.
 
 ## Owner actions
 
