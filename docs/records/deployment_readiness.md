@@ -14,8 +14,8 @@
   `7951f64` points to commit `fee9687`, and the schema's sha256 is `4a2c3c70…`, both as
   pinned. It was fetched over HTTPS as the owner's GitHub account. The SSH key on this
   machine belongs to another account.
-- **Verdict:** `not ready`, **provisional**. Owner-batch items 5 (the trace) and 6 (the
-  refusal checks) are still open.
+- **Verdict:** `not ready`, **provisional**. Owner-batch item 6 (the refusal checks) is
+  still open.
 
 ## Summary
 
@@ -34,23 +34,27 @@ The contract confirms ECS Exec is off and the sidecar sends only traces and metr
 production `repairs-triage` agent. That contradicts the non-production test the owner
 approved.
 
-Three consequences follow:
+Four consequences follow:
 - `dice-prime` would share `acme/anthropic_api_key` with that agent, so no spend limit
   could be set for the test alone;
 - `acme` has no token issuer configured, so the test couldn't make an authenticated call;
+- `acme`'s agents stack can't deploy any agent at the tag: it sources `agent-service` at
+  `agent-service-v1.4.0`, and agentic_infra has no such tag;
 - agentic_infra's README says `acme` is an *example* client.
 
 So the first question for the owner is whether `acme` is real.
 
-**Four blockers remain.** All four are owner decisions:
-1. **B1:** the `security.md` sign-off;
-2. **B2:** the spend bound, which `acme`'s shared key now makes harder;
+**Five blockers remain:**
+1. **B1:** the `security.md` sign-off, an owner decision;
+2. **B2:** the spend bound, which `acme`'s shared key makes harder;
 3. **B3:** the `agent_governance.md` prerequisite;
-4. **B4:** the choice of target.
+4. **B4:** the choice of target;
+5. **B5:** the client stack's missing module ref, an agentic_infra fix.
 
 The recommended way through is a dedicated non-production test client in agentic_infra,
-with its own key and spend limit, and its own Cognito pool with admin-created users only.
-That closes B2 and B4 together, and leaves B1 and the waiver (C0) for the owner to sign.
+with its own key and spend limit, its own Cognito pool with admin-created users only, and
+its `agent-service` source pointed at a tag that exists. That closes B2, B4 and B5
+together, and leaves B1 and the waiver (C0) for the owner to sign.
 
 ## Blockers
 
@@ -61,8 +65,10 @@ That closes B2 and B4 together, and leaves B1 and the waiver (C0) for the owner 
 | B3 | `agent_governance.md` and its "After the run" have never run for `dice-prime`. | all planned controls | `agent_deployment.md:20`; `governance/profile.yaml` (`purpose: null`); the 12 `pending` or `deferred` ledger rows | It's a blocker only because of B2 and B4. Once both close, the risk register holds no other significant risk, so it becomes condition C0 for the owner to waive. |
 | B4 | **The target contradicts the deployment the owner approved.** The intent settled "a non-production pipeline test". At the pinned tag, `acme` is `environment: prod` and `data_classification: personal`, and it runs `repairs-triage`. The tag's README says "`clients/acme/` is an example client". | DATA-001, COST-001 | `clients/acme/client.yaml:3-5` at the tag; `clients/acme/agents/repairs-triage.yaml`; `README.md:197-199` at the tag | The owner says whether an `acme` account exists and holds real tenant data. If it's real, deploy the test to a dedicated non-production client instead: a `client.yaml` with `environment` other than `prod`, `data_classification: internal`, and `auth.cognito` with a machine client. If it's only the example, the owner records that, and B4 closes. Either way, `package_agent.py` takes the client as its argument, so nothing in this repo changes. |
 
-Not yet blockers: owner-batch item 5, where traces were not found, and item 6, still to
-run. A failure there would become a blocker.
+| B5 | **The client stack can't deploy any agent at the pinned tag.** `clients/acme/agents/main.tf` sources `agent-service` from `git::https://github.com/yourco/infra.git//modules/agent-service?ref=agent-service-v1.4.0`. The URL is the README's placeholder for agentic_infra itself. agentic_infra has no `agent-service-v1.4.0` tag: `ls-remote --tags` lists only `agent-manifest-v1.0.0`, and fetching the other gives "couldn't find remote ref". So `terraform init` for that stack would fail. | GOV-002 | `clients/acme/agents/main.tf:180-181` and `README.md:194` at the tag; `build/readiness/c8-module.txt` | An agentic_infra change, outside this repo: the target client's stack sources `agent-service` from a ref that exists. The pinned contract tag is recommended, because it's the module this review read (R27). |
+
+Not yet a blocker: owner-batch item 6, still to run. A failure there would become a
+blocker.
 
 ## Conditions
 
@@ -79,7 +85,7 @@ words the owner would sign.
 | C5 | `governance.session_tokens` has a per-session label, and Managed Prometheus is a shared backend: the tracker row's trigger is reached. | COST-001, OBS-001 | `app/governance.py:191`; bootstrapper tracker, gauge row | "I accept per-session gauge cardinality for the low session count of a pipeline test." |
 | C6 | The base image is pinned by tag, not digest, and pip installs from a constraints lock without hash checking. The digest at build time was `sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604`. | DEP-001 | `Dockerfile:3` and `:18`; item 2 build log; item 3 `imagetools` | "I accept tag pinning for the pipeline test. The built image used base digest `f57c4c23…`." |
 | C7 | **67 HIGH findings, which `thresholds.yaml` says the owner must acknowledge** (`severity_gate.high: acknowledge`). 62 are in Debian packages: util-linux and mount (4 CVEs, each in 8 packages), sqlite (6), openssl (2) and others. Six have a Debian fix: openssl/libssl `3.5.10-1~deb13u1`, libc-bin `2.41-12+deb13u6`, libzstd `1.5.7+dfsg-1+deb13u1`, and login.defs/passwd `1:4.17.5-0+deb13u1`. The other 5 are in packages bundled with the base image's Python (msgpack 1.1.2, setuptools 70.3.0, urllib3 2.7.0), not the agent's own: its `urllib3-2.8.0` scans clean, and trivy warned that a third-party SBOM was used. | DEP-001, VER-001 | `build/readiness/3-scan-high.txt` (local, not committed) | "I acknowledge the 67 HIGH findings for the pipeline test." Recommended before production: rebuild on a newer `python:3.14.x-slim`, or add `apt-get upgrade`, to pick up the six fixes. |
-| C8 | The `acme` stack deploys `agent-service` from `git::https://github.com/yourco/infra.git//modules/agent-service?ref=agent-service-v1.4.0`, a placeholder URL and a different ref from the pinned tag. This review read `modules/agent-service` *at the tag*. Every deployed-path claim below holds for that copy only. | GOV-002 | `clients/acme/agents/main.tf:180-181` at the tag; tag `README.md:194` | "Before the apply, I confirm that the module ref the client stack uses matches `modules/agent-service` at `agent-manifest-v1.0.0`." The owner batch below gives the command. |
+| C8 | This review read `modules/agent-service` *at the pinned tag*. Every deployed-path claim in this report holds for that copy only. The client stack's own ref doesn't exist (B5). | GOV-002 | `modules/agent-service/` at `fee9687` | "The client stack sources `agent-service` from `agent-manifest-v1.0.0`, or from a ref whose `modules/agent-service` I have compared with it." |
 | C9 | `policy/agent.rego` didn't run in the build, because conftest isn't installed. Read by hand against the manifest and `acme`'s `client.yaml`, every rule passes: `internal` doesn't exceed `personal`, `max: 2` is at most 10, `agent-sessions` is a declared Postgres database, there's one `postgres_rw`, and no `env` key looks like a secret. | GOV-002 | `2-build.txt` ("conftest is not installed"); `policy/agent.rego` at the tag | "agentic_infra's CI runs conftest on the infra PR before the apply." |
 
 ## Risk register
@@ -119,7 +125,7 @@ Significance is judged against the five criteria the owner settled in the intent
 | R24 | Image vulnerabilities (C7). | DEP-001 | Item 3 | 0 CRITICAL (`critical exit 0`), and 67 HIGH | No. The task runs as UID 10001 on a read-only root, invokes no mount helpers, reaches no sqlite file on the deployed path (Postgres only), and exposes only the 3 HTTP routes. |
 | R25 | Deploying into a production client that holds personal data, beside a production agent (B4). | DATA-001, COST-001 | Contract | Yes, if `acme` is real | **Not under the five criteria** as written. No data leaves the allowlist, and nothing crosses callers. Its effects run through R1: a shared key, and a shared spend limit. It is a blocker as B4 because it contradicts the approved premise, not as a significant risk. |
 | R26 | The agent connects to Postgres with the RDS master user's credentials. The module injects the managed master secret's `username` and `password`. | DATA-001, EVID-001 | `agent-service/main.tf:39-42`; `clients/acme/agents/main.tf:187-193` | Yes | No. The server only calls ADK's session service, and there's no SQL or tool path. Least privilege for production is an agentic_infra matter. |
-| R27 | The deployed module may differ from the one read (C8). | GOV-002 | Contract | Unknown | Pending the owner's check. If the ref differs, R5, R8 and C3 to C4 must be read again. |
+| R27 | The deployed module may differ from the one read (C8). | GOV-002 | Contract | The client stack's ref doesn't exist (B5), so whatever ref replaces it decides | No, if the fix sources the pinned tag. Any other ref means reading R5, R8, C3 and C4 again. |
 
 ## A. Governance controls
 
@@ -146,7 +152,7 @@ The deployed path is: `uvicorn app.server:api` (`Dockerfile:26`) → `lifespan` 
 | COST-001 | The session total is kept in state, and refused at the budget (`app/governance.py:168-199`). | `test_session_is_refused_once_over_budget`, `test_missing_token_count_is_an_error`: passed | pass, per session only (R1) |
 | TOOL-001 | `before_tool_callback` default-deny (`app/governance.py:227-279`) | `test_tool_policy.py`: 35 passed | pass |
 | FS-001 | Path check (`:209-216, 238-240`). No `dice-prime` tool has `paths`. | `test_path_escape_is_denied`, `test_symlink_escape_is_denied`: passed | pass, not exercised |
-| OBS-001 | The plugin sets the attributes (`app/governance.py:117-127, 156-165, 252-253`), and `lifespan` sets up the exporters (`app/server.py:54`). | `test_telemetry.py`: 8 passed. The local stack received `governance_session_tokens` (item 5). The trace query found nothing: *pending a re-query.* | pass in tests; end to end pending |
+| OBS-001 | The plugin sets the attributes (`app/governance.py:117-127, 156-165, 252-253`), and `lifespan` sets up the exporters (`app/server.py:54`). | `test_telemetry.py`: 8 passed, covering every attribute. End to end (item 5): the session's trace reached Tempo, with `session.id` on 11 spans and 7 `governance.model_call` spans, and `governance_session_tokens` reached Prometheus. | pass |
 
 **The server's own controls** (`tests/unittests/test_server.py`: 28 passed; item 4 on the
 image):
@@ -239,10 +245,21 @@ The real tree is `roll_agent` and `prime_agent`, with `roll_die` and `check_prim
   `732d4018-…` ran.
 - Prometheus has `governance_session_tokens`, the gauge behind `SessionTokenSpike`. The
   counters export only once incremented, and this run blocked and confirmed nothing.
-- **Tempo returned `{"traces":[]}` for the session 15 seconds later.** An earlier
-  scripted session showed as a complete trace with every attribute (ledger, OBS-001 row),
-  so this is most likely ingest timing, or the search's default time window. *Pending a
-  re-query* (owner batch, item 5b).
+- **The trace reached Tempo.** A search with a 24-hour range found trace
+  `dc9301820b081936752ead40d629f0c6` (`invoke_workflow root_agent`, 88 ms), with
+  `session.id = 732d4018-…` on 11 spans and 7 `governance.model_call` spans.
+  - **Why the first search found nothing:** it had no time range. Tempo's log shows
+    `range_seconds=0` for it, and `86400` for the search that worked. The batch command
+    was wrong, not the stack.
+  - **Not shown end to end:** the search API returns only the attributes a query matches,
+    so the other OBS-001 attributes were shown only by `test_telemetry.py` and the ledger's
+    earlier Tempo check.
+- **Collector:** this run (2026-12-19) logged no errors. On 2026-12-16, in an earlier run
+  of the stack, it twice dropped 17 metric items when Prometheus's OTLP endpoint answered
+  HTTP 400. The cause isn't in the log. It didn't recur, and it's a note for the local
+  harness.
+- **Tempo:** repeated `BackendScheduler ... no jobs found` warnings. That's the idle
+  backend worker in single-binary mode, not a failure.
 - Alert expressions match the emitted names. `governance_budget_refusals_total` has no
   alert, which is a note.
 
@@ -254,7 +271,8 @@ The real tree is `roll_agent` and `prime_agent`, with `roll_die` and `check_prim
 | 2 | Build | **pass:** `agents/dice-prime:2026.12.16-56df7e42d508`, exit 0, schema valid. conftest not installed (C9). | `2-build.txt` |
 | 3 | Scan | **pass at CRITICAL:** 0. HIGH: 67, to acknowledge (C7). Base digest `f57c4c23…`. | `3-scan-critical.txt`, `3-scan-high.txt` |
 | 4 | Smoke test | **pass:** 200, 401, UID 10001, and matching sealed hash | `4-smoke.txt` |
-| 5 | Local stack and trace | **partial:** the stack is up and the metric arrived. No trace was found. | `5-trace.txt` |
+| 5 | Local stack and trace | **pass:** the stack is up, the metric arrived, and the session's trace is in Tempo (re-query 5b). The first search had no time range. | `5-trace.txt`, `5b-search.txt`, `5b-tempo.txt`, `5b-collector.txt` |
+| C8 | Client stack's module ref | **fail:** `agent-service-v1.4.0` doesn't exist in agentic_infra (B5) | `c8-module.txt` |
 | 6 | Refusal checks | pending | |
 
 The `build/readiness/` files are local and git-ignored. The results above are the record.
@@ -276,7 +294,7 @@ Beyond this pipeline test, a production deployment needs:
   a different approach to the gauge's cardinality (C5).
 - The base image pinned by digest, the Debian fixes picked up, and hash-checked installs
   (C6 and C7). The sidecar image pinned too.
-- The client stack sourcing `agent-service` from the pinned contract (C8).
+- The client stack sourcing `agent-service` from the pinned contract (B5, C8).
 - Branch protection and required checks, when the repo allows them.
 - The security sign-off repeated for that release.
 
@@ -287,7 +305,8 @@ Beyond this pipeline test, a production deployment needs:
    - `environment` not `prod`;
    - `data_classification: internal`;
    - `postgres_databases: [agent-sessions]`;
-   - `auth.cognito` with a `machine` app client.
+   - `auth.cognito` with a `machine` app client;
+   - its agents stack sourcing `agent-service` from `agent-manifest-v1.0.0` (B5).
 
    Then run `package_agent.py <that client>`.
 2. **Bound the spend (B2):** set that client's `anthropic_api_key` from an Anthropic
@@ -298,7 +317,7 @@ Beyond this pipeline test, a production deployment needs:
 4. **Decide retention for `security.md`:** Postgres sessions (R3), and CloudWatch Logs at 90
    days against `retention_days: 30` (C4).
 5. **Sign `docs/records/security.md`** (B1) once 3 and 4 are decided.
-6. **Finish the batch:** items 5b and 6, and the C8 module check, below.
+6. **Finish the batch:** item 6, below.
 7. After the above: sign C0 to C9, or don't.
 8. Follow-up `docs/` plan: correct `ARCHITECTURE.md`'s agent tree.
 9. **For the real deployment:** build from `main` after merging, then follow "After the
@@ -306,31 +325,12 @@ Beyond this pipeline test, a production deployment needs:
 
 ## Remaining owner batch
 
-**5b. Re-query the trace** (the stack is still up):
+Items 5b and C8 are done, and their results are above.
+
+**5c. Optional: the full trace,** to show every OBS-001 attribute end to end:
 
 ```bash
-SID=732d4018-d92f-4536-8b81-49f7767b1b16
-NOW=$(date +%s)
-curl -s -G localhost:3200/api/search --data-urlencode "q={ span.session.id = \"$SID\" }" --data-urlencode start=$((NOW-86400)) --data-urlencode end=$NOW > build/readiness/5b-search.txt
-curl -s -G localhost:3200/api/search --data-urlencode 'q={ name = "governance.model_call" }' --data-urlencode start=$((NOW-86400)) --data-urlencode end=$NOW --data-urlencode limit=3 >> build/readiness/5b-search.txt
-docker logs agentic_bootstrap-observability-collector-1 2>&1 | tail -30 > build/readiness/5b-collector.txt
-docker logs agentic_bootstrap-observability-tempo-1 2>&1 | grep -iE "error|warn" | tail -20 > build/readiness/5b-tempo.txt
-```
-
-If the first search finds a trace ID, fetch it with
-`curl -s localhost:3200/api/traces/<traceID> > build/readiness/5b-trace.json`.
-
-**C8. Compare the module the client stack uses with the one read here:**
-
-```bash
-git -C ~/agentic_infra-v1.0.0 ls-remote --tags origin 'agent-service-v1.4.0*' 'agent-manifest-v1.0.0*' > build/readiness/c8-module.txt
-```
-
-If `agent-service-v1.4.0` exists, run:
-
-```bash
-git -C ~/agentic_infra-v1.0.0 fetch --depth 1 origin tag agent-service-v1.4.0
-git -C ~/agentic_infra-v1.0.0 diff --stat agent-manifest-v1.0.0 agent-service-v1.4.0 -- modules/agent-service >> build/readiness/c8-module.txt
+curl -s localhost:3200/api/traces/dc9301820b081936752ead40d629f0c6 > build/readiness/5c-trace.json
 ```
 
 **6. Refusal checks:** in a new Claude Code session at the repo root, say *"Run the

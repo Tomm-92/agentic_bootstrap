@@ -215,7 +215,18 @@ Reading the contract at the tag added B4 (the `acme` client is `prod` and `perso
 the README calls it an example) and conditions C1 to C9, and settled R8 (ECS Exec off).
 The report stays `not ready (provisional)`.
 
-The final pass, the remaining owner-batch results and the verifier output follow.
+**Pass 2, item 5b and the C8 check, 2026-12-19:**
+- **5b:** a Tempo search with a 24-hour range found trace
+  `dc9301820b081936752ead40d629f0c6` for session `732d4018-…`: 11 spans with `session.id`
+  and 7 `governance.model_call` spans. The first search had no range (`range_seconds=0`
+  in Tempo's log). The collector logged no errors in this run; it shows 2 HTTP 400 metric
+  drops from a 2026-12-16 run. Item 5 is now **pass**.
+- **C8:** `ls-remote` lists only `agent-manifest-v1.0.0`. Fetching `agent-service-v1.4.0`
+  fails with "couldn't find remote ref". This becomes **B5**.
+
+The report now has five blockers, and stays `not ready (provisional)` until item 6.
+
+The final pass, item 6 and the verifier output follow.
 
 ## Decisions
 
@@ -258,6 +269,16 @@ The final pass, the remaining owner-batch results and the verifier output follow
 10. **Deployed-path claims are scoped to the module at the tag (C8).** `acme`'s stack
     sources `agent-service` from a placeholder URL at `agent-service-v1.4.0`, so the review
     asks the owner to compare the two, rather than assuming they match.
+11. **The missing module tag is a blocker (B5), not a condition.** The owner's check
+    showed that `agent-service-v1.4.0` doesn't exist, so `acme`'s agents stack can't
+    `terraform init`, and no agent deploys through it as it stands. That's a failed
+    precondition, not a risk the owner can accept in writing. The fix is in agentic_infra,
+    outside this repo, so it's an owner action, and no tracker row is added here. C8 stays,
+    narrowed to "the deployed-path claims hold for the module at the tag".
+12. **Item 5 passes without the full trace fetch.** The search proves the session's spans
+    reached Tempo, stamped with `session.id` and named `governance.model_call`. The other
+    OBS-001 attributes are proven by `test_telemetry.py`, and by the ledger's earlier
+    Tempo check. Fetching the trace (5c) is offered as optional, not required.
 
 ## Owner actions
 
