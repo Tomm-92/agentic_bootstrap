@@ -185,9 +185,30 @@ paste, but the collector accepted step 8's posts, so it started with the new con
 
 `check` came through and `user_email` didn't, so the processor drops only the identity.
 
+**Step 9, the owner's dashboard check, 2026-12-22.** Run `baseline`, last 14 days. The
+dashboard's default 7 days showed no data, because the run was on 2026-12-11 (Risks). The
+owner pasted the panel as it was before Decisions 6 and 7:
+
+```text
+Total cost (USD) and tokens per run
+
+Value #A
+30.7
+Value #B
+122228
+Value #C
+397245
+Value #D
+67298233
+Value #E
+1473272
+```
+
+The figures match the Goal. 30.7 is $30.6569, shown at one decimal place. The owner then
+checked the named, formatted values at 16 px title size.
+
 Still to come:
 
-- your dashboard confirmation
 - the verifier output
 
 ## Decisions
@@ -214,6 +235,9 @@ Still to come:
    2 decimals, and the tokens use `locale`. The unused `legendFormat`s are deleted.
    - The phase panels also have `Value #…` fields, but their transformations work on
      those names, so they never reach the screen. They're unchanged.
+7. **The panel's titles are fixed at 16 px** (2026-12-22, at step 9). Grafana sizes stat
+   titles from the panel's height, and "Cache-creation tokens" wrapped onto two lines.
+   The owner approved the size.
 
 ## Owner actions
 
