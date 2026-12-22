@@ -538,7 +538,6 @@
             "uid": "loki"
           },
           "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap cost_usd [$__range]))",
-          "legendFormat": "cost (USD)",
           "queryType": "instant",
           "instant": true
         },
@@ -549,7 +548,6 @@
             "uid": "loki"
           },
           "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap input_tokens [$__range]))",
-          "legendFormat": "input tokens",
           "queryType": "instant",
           "instant": true
         },
@@ -560,7 +558,6 @@
             "uid": "loki"
           },
           "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap output_tokens [$__range]))",
-          "legendFormat": "output tokens",
           "queryType": "instant",
           "instant": true
         },
@@ -571,7 +568,6 @@
             "uid": "loki"
           },
           "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap cache_read_tokens [$__range]))",
-          "legendFormat": "cache-read tokens",
           "queryType": "instant",
           "instant": true
         },
@@ -582,7 +578,6 @@
             "uid": "loki"
           },
           "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap cache_creation_tokens [$__range]))",
-          "legendFormat": "cache-creation tokens",
           "queryType": "instant",
           "instant": true
         }
@@ -593,7 +588,82 @@
         "x": 0,
         "y": 24
       },
-      "transformations": null
+      "transformations": null,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Cost (USD)"
+              },
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Input tokens"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Output tokens"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Cache-read tokens"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Cache-creation tokens"
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

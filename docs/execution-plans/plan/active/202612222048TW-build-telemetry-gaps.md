@@ -207,6 +207,13 @@ Still to come:
 5. **The dashboard description loses its note that Prometheus metric names are
    unconfirmed** (2026-12-22, during step 5). No panel reads Prometheus metrics after
    this fix, so the note was stale. Only the `run` variable still uses Prometheus.
+6. **The totals are named with field overrides, not `legendFormat`** (2026-12-22, at
+   step 9). Grafana names a Loki instant query's value `Value #<refId>` and ignores
+   `legendFormat`, so the owner saw `Value #A` to `Value #E`. Each target gets a
+   `byFrameRefID` override with a `displayName`. Cost uses the `currencyUSD` unit with
+   2 decimals, and the tokens use `locale`. The unused `legendFormat`s are deleted.
+   - The phase panels also have `Value #…` fields, but their transformations work on
+     those names, so they never reach the screen. They're unchanged.
 
 ## Owner actions
 
