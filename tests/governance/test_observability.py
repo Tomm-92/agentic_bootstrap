@@ -53,10 +53,6 @@ def test_build_dashboard_selects_a_run():
   assert [v['label'] for v in build['templating']['list']] == ['build.run']
 
 
-@pytest.mark.xfail(
-  strict=True,
-  reason='Claude Code tags every signal with user.email, user.id and organization.id',
-)
 def test_collector_drops_user_identity():
   actions = COLLECTOR['processors']['attributes/identity']['actions']
   assert {a['key'] for a in actions if a['action'] == 'delete'} == {

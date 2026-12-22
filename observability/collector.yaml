@@ -8,6 +8,12 @@ receivers:
       http:
         endpoint: 0.0.0.0:4318
 processors:
+  attributes/identity:   # DATA-001: Claude Code tags every signal with the user's identity
+    actions:
+      - {key: user.email, action: delete}
+      - {key: user.id, action: delete}
+      - {key: organization.id, action: delete}
+      - {key: user.account_uuid, action: delete}
   batch: {}
 exporters:
   otlp_grpc/tempo:
@@ -22,13 +28,13 @@ service:
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
+      processors: [attributes/identity, batch]
       exporters: [otlp_grpc/tempo]
     metrics:
       receivers: [otlp]
-      processors: [batch]
+      processors: [attributes/identity, batch]
       exporters: [otlp_http/prometheus]
     logs:
       receivers: [otlp]
-      processors: [batch]
+      processors: [attributes/identity, batch]
       exporters: [otlp_http/loki]
