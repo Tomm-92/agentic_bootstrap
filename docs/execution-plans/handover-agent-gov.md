@@ -218,6 +218,16 @@ unless the owner wants it.
      survive a restart. The A00 handoff went into `docs/execution-plans/handoffs/` on the
      branch, as a workaround. A fix changes `governance_gate.sh`, a protected path. See
      "Needed: a governance change" in `docs/records/build-baseline/A00/build-session-handoff.md`.
+   - **The branch and plan names are fixed, so only one agent build can exist at a
+     time.** `agent_governance.md` makes every run use the branch
+     `governance/agent-purpose` and the plan ID `A00`. `governance_gate.sh` recognises
+     the build session by them, and `tests/governance/test_hooks.py` tests that. A
+     second run collides with the first's branch and its `A00-agent-purpose.md` files.
+     The skill's intent should give each agent its own name, such as
+     `governance/agent-<name>`, with the gate matching the prefix. The `governance/` type
+     stays, because the run changes `governance/` (GOV-007). Both files are protected,
+     so the change goes through the skill's proposal. The name has no effect on cost or
+     time, so it doesn't spoil the comparison with the baseline.
    - **The measurement needs an end.** End the skill run's measurement at the
      orchestrator's report after its last part's verifier, or put post-build work under
      another run label. Otherwise it has to be cut out by time, as it was here.

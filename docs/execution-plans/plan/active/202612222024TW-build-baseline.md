@@ -266,6 +266,12 @@ Made during the build (2026-12-22):
     This is the plan's optional push or tag, plus the reason it matters.
 15. **No tech-debt row is added.** The A00 loose ends that affect the skill are in the
     handover's step 7, which plans the stage that resolves them (AGENTS.md).
+16. **Reopened 2026-12-22 at the owner's request** to add one loose end to the
+    handover's step 7: the fixed branch and plan names (`governance/agent-purpose`,
+    `A00`). They allow one agent build at a time, so the skill's intent should name
+    each agent's branch. Reopened rather than given a new plan, because a second plan
+    can't share this branch (GOV-007), as plan 202612042212TW was reopened before. The
+    edit is docs only, so no protected path changes.
 
 ## Owner actions
 
