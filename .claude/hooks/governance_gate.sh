@@ -7,6 +7,9 @@
 # unless exactly one plan is active and the path is inside its scope_paths (plan
 # files are exempt so a plan can be drafted), and denies an edit that accepts an
 # intent or spec, which only the owner does.
+# Spec 202612042212TW: an agent_governance.md design or build session must come from
+# scripts/build_session.sh, which turns build telemetry on and sets BUILD_TELEMETRY_RUN,
+# so UserPromptSubmit blocks one without that marker. Other sessions are untouched.
 input=$(cat)
 cd "$CLAUDE_PROJECT_DIR" || exit 0
 event=$(jq -r .hook_event_name <<<"$input")
@@ -29,6 +32,15 @@ case ${#plans[@]} in
   *) plan="Several active plans (${plans[*]}): ask which applies; code edits are blocked." ;;
 esac
 status="Governance in effect: $sha (governance/rules.yaml). Use it in the commit trailer. $plan"
+# The build session runs on its branch under plan A00. The design session starts on
+# main, so only its documented start phrase identifies it.
+kind=
+if grep -qiE 'design session in .*agent_governance\.md' <<<"$(jq -r '.prompt // empty' <<<"$input")"; then
+  kind=design
+elif [[ $(git branch --show-current) == governance/agent-purpose ||
+  (${#plans[@]} -eq 1 && ${plans[0]##*/} == A00-*) ]]; then
+  kind=build
+fi
 
 deny() {
   jq -n --arg r "$1" \
@@ -52,6 +64,13 @@ case $event in
     if [[ $source == startup || $source == clear || ! -f $pin ]]; then
       echo "$sha" >"$pin"
     fi
+    if [[ $kind == build ]]; then
+      if [[ -n $BUILD_TELEMETRY_RUN ]]; then
+        echo "Build telemetry run: $BUILD_TELEMETRY_RUN."
+      else
+        echo 'Build telemetry is off: prompts are blocked. Start this session with scripts/build_session.sh build.'
+      fi
+    fi
     if [[ $(<"$pin") == "$sha" ]]; then
       echo "$status"
     else
@@ -68,6 +87,11 @@ case $event in
     [[ -f $pin ]] || echo "$sha" >"$pin"
     if [[ $(<"$pin") != "$sha" ]]; then
       jq -n --arg r "GOV-006: governance changed from $(<"$pin") to $sha after this session started. Start a new session, or /clear, to work under the new rules." \
+        '{decision: "block", reason: $r}'
+      exit 0
+    fi
+    if [[ -n $kind && -z $BUILD_TELEMETRY_RUN ]]; then
+      jq -n --arg r "Build telemetry (spec 202612042212TW): start this $kind session with scripts/build_session.sh $kind, not plain claude." \
         '{decision: "block", reason: $r}'
       exit 0
     fi

@@ -42,9 +42,13 @@ User:               "After the run": apply the final proposal â†’ owner batch â†
 Both sessions can run in manual or auto mode. A session in auto mode makes no paid call,
 and asks the user only when a part stops.
 
-1. **Design session.** At the repo root, say: *"Run the design session in
-   docs/bootstrap-implementation/agent_governance.md."* If some purpose inputs are
-   written down, add *"The purpose inputs are in <path>."*
+1. **Design session.** Start the telemetry stack
+   (`docker compose -f observability/compose.yaml up -d`). Then start Claude Code at the
+   repo root with `scripts/build_session.sh design`, not plain `claude`, and say: *"Run
+   the design session in docs/bootstrap-implementation/agent_governance.md."* If some
+   purpose inputs are written down, add *"The purpose inputs are in <path>."* The
+   launcher records the run's cost and time (see "Telemetry from build sessions" in
+   `observability/README.md`). Without it, the session gate blocks the prompt.
 2. **Apply the first proposal.** On `governance/agent-purpose`, run the commands below.
    The governance hash changes between sessions, so no session's pin breaks (GOV-006).
 
@@ -55,13 +59,14 @@ and asks the user only when a part stops.
    Plan: A00"
    ```
 
-3. **Build session.** In a new session, say: *"Build plan A00."* It runs to the end,
+3. **Build session.** Start a new session with `scripts/build_session.sh build`, which
+   continues the design session's run, and say: *"Build plan A00."* It runs to the end,
    and asks only when a part stops.
 4. **After the run.** Do the steps at the end of this file.
 
-**To resume,** start a new session with the same prompt. The design session continues
-from the first missing or unaccepted document. The build session continues from the
-first unticked part.
+**To resume,** start a new session with the same launcher command and prompt. The design
+session continues from the first missing or unaccepted document. The build session
+continues from the first unticked part.
 
 ## Rules for the run
 
