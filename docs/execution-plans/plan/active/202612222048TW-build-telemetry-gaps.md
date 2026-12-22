@@ -139,10 +139,35 @@ Every commit carries `Governance: <git rev-parse HEAD:governance>` and
 
 ## Proof
 
-To be filled in during the build:
+**Step 3, the `xfail` run** (`.venv/bin/pytest tests/governance/test_observability.py -q`):
 
-- the `xfail` run, then the passing run
-- step 6's Loki figures
+```text
+............xx                                                           [100%]
+12 passed, 2 xfailed in 0.04s
+```
+
+**After step 4:** `13 passed, 1 xfailed in 0.04s`. **After step 5:**
+
+```text
+..............                                                           [100%]
+14 passed in 0.02s
+```
+
+**Step 6, live Loki, 2026-12-22.** Each panel query with `$run=baseline` and `[14d]` for
+`$__range`, through `curl --noproxy '' -G http://127.0.0.1:3100/loki/api/v1/query`:
+
+```text
+cost_usd: ["success","30.656900599999993"]
+input_tokens: ["success","122228"]
+output_tokens: ["success","397245"]
+cache_read_tokens: ["success","67298233"]
+cache_creation_tokens: ["success","1473272"]
+```
+
+All five match the Goal's figures.
+
+Still to come:
+
 - step 8's synthetic-record checks
 - your dashboard confirmation
 - the verifier output
@@ -161,6 +186,9 @@ To be filled in during the build:
    every session, launched or not.
 4. **The processor goes in every pipeline**, traces included. Claude Code may send
    traces. Deleting absent keys is a no-op for the product agent.
+5. **The dashboard description loses its note that Prometheus metric names are
+   unconfirmed** (2026-12-22, during step 5). No panel reads Prometheus metrics after
+   this fix, so the note was stale. Only the `run` variable still uses Prometheus.
 
 ## Owner actions
 
