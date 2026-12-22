@@ -166,9 +166,27 @@ cache_creation_tokens: ["success","1473272"]
 
 All five match the Goal's figures.
 
+**Step 7.** The owner recreated the collector. The `logs | tail` output wasn't in the
+paste, but the collector accepted step 8's posts, so it started with the new config.
+
+**Step 8, synthetic records, 2026-12-22.** One OTLP/HTTP log and one gauge went to
+`127.0.0.1:4318`. Each had resource `service.name=identity-check`, plus record attributes
+`user.email=check@example.invalid` and `check=202612222048TW`. Both returned
+`HTTP 200 {"partialSuccess":{}}`. What was stored:
+
+```text
+--- Loki {service_name="identity-check"}
+[{"check":"202612222048TW","detected_level":"unknown","service_name":"identity-check"}]
+--- Prometheus {__name__=~"identity_check.*"}
+[{"__name__":"identity_check","check":"202612222048TW","job":"identity-check"}]
+--- Prometheus, same selector with user_email!="": 0 series
+--- Loki {service_name="identity-check"} | user_email!="": 0 streams
+```
+
+`check` came through and `user_email` didn't, so the processor drops only the identity.
+
 Still to come:
 
-- step 8's synthetic-record checks
 - your dashboard confirmation
 - the verifier output
 
