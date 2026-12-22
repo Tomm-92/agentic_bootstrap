@@ -51,3 +51,29 @@ def test_build_dashboard_selects_a_run():
   # Spec 202612042212TW: every panel is filtered to one build.run.
   build = json.loads((STACK / 'grafana/dashboards/build.json').read_text())
   assert [v['label'] for v in build['templating']['list']] == ['build.run']
+
+
+@pytest.mark.xfail(
+  strict=True,
+  reason='Claude Code tags every signal with user.email, user.id and organization.id',
+)
+def test_collector_drops_user_identity():
+  actions = COLLECTOR['processors']['attributes/identity']['actions']
+  assert {a['key'] for a in actions if a['action'] == 'delete'} == {
+    'user.email',
+    'user.id',
+    'organization.id',
+    'user.account_uuid',
+  }
+  for pipeline in COLLECTOR['service']['pipelines'].values():
+    assert pipeline['processors'] == ['attributes/identity', 'batch']
+
+
+@pytest.mark.xfail(
+  strict=True,
+  reason='the run-total panel joins target_info, which drops or duplicates sessions',
+)
+def test_build_dashboard_totals_do_not_join_target_info():
+  build = json.loads((STACK / 'grafana/dashboards/build.json').read_text())
+  exprs = [t.get('expr', '') for p in build['panels'] for t in p.get('targets', [])]
+  assert not [e for e in exprs if 'target_info' in e]
