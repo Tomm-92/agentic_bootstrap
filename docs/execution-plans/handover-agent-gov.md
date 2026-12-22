@@ -3,6 +3,12 @@
 Session ended 2026-12-04, with the governance hash at
 `9c99874943468e8e866131985c3c80a664702b7c`.
 
+**Updated 2026-12-22** by plan 202612222024TW, under governance
+`9a1ce5943e63c1716c09773cb47cc7c86d0511c1`. Steps 1 to 6 are done: build telemetry is on
+`main`, and the baseline run is recorded in `docs/records/build-baseline/`. Pick up at
+step 7. Every claim was true then and may have moved on, so check the branches and pull
+requests first.
+
 ## Goal
 
 The owner wants `docs/bootstrap-implementation/agent_governance.md` to become an
@@ -51,15 +57,12 @@ The work is split into two changes, in this order:
 | Intent | `docs/execution-plans/intent/202612042212TW-build-telemetry.md` | **Accepted** by Tom Wilkinson, 2026-12-04 |
 | Spec | `docs/execution-plans/spec/202612042212TW-build-telemetry.md` | **Accepted** 2026-12-08, after the gate was narrowed and explicit `Phase:` labels added |
 | Plan | `docs/execution-plans/plan/completed/202612042212TW-build-telemetry.md` | **Completed** 2026-12-08. Proposal applied in 6b880eb. Reopened 2026-12-11 to record the owner's end-to-end check (requirement 18), which passed, and completed again |
-| Branch | `governance/build-telemetry`, from `main`, created 2026-12-08 | Pushed; not merged into `main`. Intent, spec, plan, build and the end-to-end results committed |
+| Branch | `governance/build-telemetry`, from `main`, created 2026-12-08 | **Merged into `main`** 2026-12-22 (`77489d5`) |
+| Baseline run | Run label `baseline`: design session 2026-12-11 16:32 UTC, build session 17:02 UTC, for plan A00 on `governance/agent-purpose` | **Done.** Recorded in `docs/records/build-baseline/README.md` |
+| Telemetry gaps | `docs/execution-plans/plan/completed/202612222048TW-build-telemetry-gaps.md` | **Merged** 2026-12-22 (`add0236`). The dashboard's run totals read Loki, and the collector drops the identity fields |
+| Baseline record | Plan `202612222024TW`, branch `docs/build-baseline` | The evidence, corrected figures, method and purpose inputs. Pull request for the owner to open |
 
-Steps 1 to 5 below, and step 6 up to the end-to-end check, are done. Pick up at step
-6's baseline run.
-
-Other untracked files on `main` that don't belong to this work:
-`docs/execution-plans/intent/202612042225TW-governance-check.md` and
-`docs/execution-plans/spec/202612042225TW-governance-check.md`. Plan
-`202612042227TW-tech-debt-review` is in `plan/completed/`. No plan is active.
+Steps 1 to 6 below are done. Pick up at step 7.
 
 ## What the spec designs
 
@@ -167,9 +170,69 @@ unless the owner wants it.
    - Before starting, check that no other project's telemetry stack holds the ports.
      The `agentic_tools_v2` project's stack uses the same ones, and the launcher's
      collector probe can't tell the two apart.
-7. **Then** draft the intent for the agent-builder skill (`/intent`), using the
-   baseline's dashboard. Notes from spec `202612042212TW`, which inform the design but
-   don't constrain it:
+
+   **Done 2026-12-11,** as run `baseline`. The record, with the method and caveats, is
+   `docs/records/build-baseline/README.md`. Its results:
+   - **Cost: $23.96,** Claude Code's estimate: design session $5.69, build session
+     $18.27.
+     - The A00 handoff's $25.60 (build $19.90) was read while the session wrote the
+       handoff, so it includes that $1.63. A further $5.07 of post-build work, at
+       20:11–20:52, is also under the `baseline` label. Neither counts.
+   - **Build subagents by phase:** A01 $0.48, A02 $3.44, A03 $5.11, A04 $3.34 and
+     A05 $1.91. Each verifier cost about $0.09, and the build session's main thread
+     $3.50.
+   - **Time:** the parts took 43 minutes and the verifiers 4.4 minutes, in a build
+     session of about 53 minutes.
+   - **What drives cost:** cache reads, at millions of tokens per part, not output. A03
+     was 36% of part cost.
+
+   Two points about this baseline:
+   - **No purpose-inputs file was used.** The design session interviewed the owner
+     live. The accepted answers are now in `docs/records/build-baseline/purpose-inputs.md`.
+   - **Take figures from Loki events,** with the jq in the record's "Method". The
+     dashboard's run totals were wrong for a two-session run until plan
+     202612222048TW, and Prometheus's counters reset when a session is relaunched.
+
+   **Settled 2026-12-22 by the owner:**
+   - **Purpose inputs.** Start the skill's design session with "The purpose inputs are
+     in docs/records/build-baseline/purpose-inputs.md." The baseline included a live
+     interview, so compare design-session cost loosely and build-session cost closely.
+   - **The baseline build is discarded.** The A00 agent never merges, and its evidence
+     is archived in `docs/records/build-baseline/`. The skill's run starts from `main`
+     at governance `9a1ce59` or later, not `29bbb94`. The record's caveats say what
+     that changes.
+7. **Then** draft the intent for the agent-builder skill (`/intent`), in a new session
+   on a new branch from `main`, for example `governance/agent-builder-skill`, because the
+   skill adds protected paths. Base it on `docs/records/build-baseline/`, not on the
+   dashboard. Before the skill's run, the owner deletes the old local
+   `governance/agent-purpose` branch, optionally pushing or tagging it first. The design
+   session creates that branch again.
+
+   **A00 loose ends that affect the skill.** The rest went with the agent:
+   - **`README.md` still describes the dice/prime agent after a build.** No phase
+     updates it when the agent tree is replaced. The skill should, in the step that
+     replaces the tree, or in its last part.
+   - **There's no durable place for a build-session handoff.** After the build's plan
+     moves to `completed/`, the edit gate refuses every write outside
+     `docs/execution-plans/` and `~/.claude/plans/` (SCOPE-001), and `/tmp` doesn't
+     survive a restart. The A00 handoff went into `docs/execution-plans/handoffs/` on the
+     branch, as a workaround. A fix changes `governance_gate.sh`, a protected path. See
+     "Needed: a governance change" in `docs/records/build-baseline/A00/build-session-handoff.md`.
+   - **The branch and plan names are fixed, so only one agent build can exist at a
+     time.** `agent_governance.md` makes every run use the branch
+     `governance/agent-purpose` and the plan ID `A00`. `governance_gate.sh` recognises
+     the build session by them, and `tests/governance/test_hooks.py` tests that. A
+     second run collides with the first's branch and its `A00-agent-purpose.md` files.
+     The skill's intent should give each agent its own name, such as
+     `governance/agent-<name>`, with the gate matching the prefix. The `governance/` type
+     stays, because the run changes `governance/` (GOV-007). Both files are protected,
+     so the change goes through the skill's proposal. The name has no effect on cost or
+     time, so it doesn't spoil the comparison with the baseline.
+   - **The measurement needs an end.** End the skill run's measurement at the
+     orchestrator's report after its last part's verifier, or put post-build work under
+     another run label. Otherwise it has to be cut out by time, as it was here.
+
+   Notes from spec `202612042212TW`, which inform the design but don't constrain it:
    - **Attribution.** A subagent whose prompt carries `Phase: <label>` gets its own
      figures. Work done inline in the session shows under `orchestration`. Whether
      slices run in subagents or inline is a cost and quality decision for the skill,
@@ -178,8 +241,8 @@ unless the owner wants it.
      session in …agent_governance.md". The launcher measures a session with or
      without the gate, which only guards against forgetting the launcher. Add the
      skill's start phrase or command to `governance_gate.sh` only if the skill will be
-     run often enough to need that. Keeping `governance/agent-purpose` and plan `A00`
-     keeps the build session gated either way.
+     run often enough to need that. The build session stays gated either way, as long
+     as the skill keeps the branch `governance/agent-purpose` or the plan ID `A00`.
 
 ## How to resume
 
