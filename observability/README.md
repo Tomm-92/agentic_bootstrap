@@ -185,6 +185,10 @@ design session with `scripts/build_session.sh design`, and the build session wit
 It needs `curl` and `jq`. Starting it is a paid run, so agents may start it only in
 manual mode, after a permission prompt (COST-001).
 
+**The collector drops your identity.** Claude Code tags every signal with `user.email`,
+`user.id` and `organization.id`, and the collector deletes those and `user.account_uuid`
+before export. Data stored before plan 202612222048TW still has them.
+
 **Your user settings can turn content logging back on.** `env` in
 `~/.claude/settings.json` is applied after launch. Don't set any `OTEL_LOG_*` variable
 there, or full prompts and commands reach Loki.
@@ -204,4 +208,5 @@ prompt leaves the hook. The dashboard joins these records to Claude Code's event
 split by `build.session`.
 
 `cost_usd` is Claude Code's estimate, not your bill. It is fine for comparing phases and
-runs.
+runs. The run totals also come from Loki's events, because Prometheus's counters reset
+when a session is relaunched.
