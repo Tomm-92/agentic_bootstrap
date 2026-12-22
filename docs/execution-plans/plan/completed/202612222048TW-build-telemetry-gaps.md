@@ -207,9 +207,17 @@ Value #E
 The figures match the Goal. 30.7 is $30.6569, shown at one decimal place. The owner then
 checked the named, formatted values at 16 px title size.
 
-Still to come:
+**Step 10, the `verifier` subagent, 2026-12-22, at `ac77fe1`.** It ran the same checks as
+CI, which are ruff, vulture, mypy and the unit tests:
 
-- the verifier output
+```text
+$ echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh
+Exit code: 0
+Output: none
+```
+
+`app/` is unchanged (`git status --porcelain -- app` and `git diff HEAD --name-only -- app`
+print nothing), so it ran no scripted session. It ran no integration tests (COST-001).
 
 ## Decisions
 
