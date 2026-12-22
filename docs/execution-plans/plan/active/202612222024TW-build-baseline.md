@@ -144,12 +144,78 @@ Every commit carries the `Governance:` and `Plan: 202612222024TW` trailers.
 
 ## Proof
 
-To be filled in during the build:
+**Step 4, `cmp` of each A00 copy** against `git show governance/agent-purpose:<path>`,
+before the commit and again against the committed blobs:
 
-- step 5's checks
-- the figures recomputed from the committed files: design $5.69, build window $18.27,
-  parts A01–A05 $0.48 / $3.44 / $5.11 / $3.34 / $1.91
-- the verifier output
+```text
+committed ok: intent.md
+committed ok: spec.md
+committed ok: plan.md
+committed ok: build-session-handoff.md
+```
+
+**Step 5, the strip checks** on `docs/records/build-baseline/`:
+
+- **jq:** a recursive search for keys named `user_email`, `user_id` or
+  `organization_id` finds 0 in every file, `phases.jsonl` and `runs.jsonl` included.
+- **grep:** the three distinct personal values, read from the originals (the owner's
+  email, the `user_id` and the `organization_id`), held in a scratch file so they
+  aren't printed. `grep -rF -f` gives 0 matches in the copies, against 5 files in the
+  originals.
+- **gitleaks 8.30.1:** `gitleaks dir docs/records/build-baseline` reports
+  `no leaks found` (3.56 MB), and again after step 6's files were added.
+- **Nothing else changed:** each copy, after `jq -S`, equals its original with the three
+  fields deleted. The stream counts are 524, 2111, 128, 0, 353 and 0, which is 3,116
+  events. `loki-cost-by-agent.json` is the same under `jq -S`, and the two `.jsonl`
+  files are byte-identical.
+
+**Step 6, the figures recomputed** from the committed files, with the README's jq:
+
+```text
+build	380	18.27	109894	267752	39338800	945349	17:02	17:55
+design	88	5.69	6261	80892	12004424	213607	16:35	17:01
+handoff	20	1.63	44	21569	3971822	51102	18:00	18:08
+relaunch	47	5.07	6029	27032	11983187	263214	20:11	20:52
+```
+
+- Design $5.69 and build window $18.27, so the baseline is $23.96.
+- Parts A01–A05 are $0.48 / $3.44 / $5.11 / $3.34 / $1.91, each matching
+  `loki-cost-by-agent.json`.
+- Prometheus gives build $22.89 and design $5.69. Loki's build session total is
+  $24.97.
+- The four windows sum to $30.66, and their tokens to 122,228 input, 397,245 output,
+  67,298,233 cache read and 1,473,272 cache creation. Plan 202612222048TW's live-Loki
+  check gives the same figures.
+
+**Step 8, the verifier,** at `11511c0`:
+
+```text
+All checks passed.
+
+1. Command, run from /Users/thomaswilkinson/Projects/agentic_bootstrap:
+   `echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh`
+   Exit code: 0
+   Output: none. The hook prints nothing when every check passes, so I can't give separate results for ruff (lint and format), vulture, mypy, the unit tests and the governance tests. The 0 exit with no output covers all of them.
+
+2. Commands: `git status --porcelain -- app` and `git diff HEAD --name-only -- app`
+   Output: both printed nothing. That means nothing in app/ has changed, so I did not run `scripts.local_session`. I passed no `--real` and ran no integration tests.
+```
+
+The hook prints nothing on success, so its five commands were also run one by one, for
+visible output:
+
+```text
+$ .venv/bin/ruff check --config ruff.toml --output-format concise .
+All checks passed!
+$ .venv/bin/ruff format --check --config ruff.toml .
+39 files already formatted
+$ .venv/bin/vulture app tests scripts --min-confidence 80
+(no output, exit 0)
+$ .venv/bin/mypy
+Success: no issues found in 39 source files
+$ .venv/bin/pytest -q -x
+708 passed, 1 deselected in 50.44s
+```
 
 ## Decisions
 
@@ -174,6 +240,32 @@ To be filled in during the build:
 7. **The two gaps found in the run are fixed, not tracked** (owner, 2026-12-22). Plan
    202612222048TW fixes the dashboard's two-session cost join and the identity fields
    reaching the collector, before this plan. Neither gets a tracker row.
+
+Made during the build (2026-12-22):
+
+8. **The export commands in the README are the ones the owner ran,** pasted into the
+   planning session (`1aa0e0bf-…`). They were taken from that session's transcript, not
+   reconstructed. No repo session ran them.
+9. **The build window ends at the owner's handoff prompt (18:00:06).** It includes
+   $0.21 for the orchestrator's final report after A05's verifier returned (17:54:57 to
+   17:55:23), which is build work. So the caveat says to end the skill run's
+   measurement at the orchestrator's report after the last verifier, not at the
+   verifier itself.
+10. **Two session IDs beyond design and build carry `baseline`** (`e6bbf675-…`,
+    `1af4fe0e-…`, the relaunches). They made no API requests, so they cost nothing. The
+    README names them.
+11. **`phases.jsonl` is copied as it is,** as planned, so it holds non-baseline rows (the
+    `e2e-check` run, and a verifier on 2026-12-22). The README says so, and the
+    `agent_id` join ignores them.
+12. **`purpose-inputs.md` has one bullet per interview row,** wrapped at the repo's line
+    width rather than literally one line each.
+13. **The handover drops one stale note the plan didn't list:** the "other untracked
+    files on `main`" paragraph. Both governance-check files are now tracked.
+14. **The handover adds one owner step:** delete the old local `governance/agent-purpose`
+    branch before the skill's run, because its design session creates that branch again.
+    This is the plan's optional push or tag, plus the reason it matters.
+15. **No tech-debt row is added.** The A00 loose ends that affect the skill are in the
+    handover's step 7, which plans the stage that resolves them (AGENTS.md).
 
 ## Owner actions
 
