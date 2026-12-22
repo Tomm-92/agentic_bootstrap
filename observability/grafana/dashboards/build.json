@@ -1,7 +1,7 @@
 {
   "title": "Build telemetry",
   "uid": "build",
-  "description": "Spec 202612042212TW: cost, tokens, time, retries and failures of an agent_governance.md run, by phase. Phase figures join Claude Code events to build-phase records on agent_id. Prometheus metric names are unconfirmed until the owner check (concern 2).",
+  "description": "Spec 202612042212TW: cost, tokens, time, retries and failures of an agent_governance.md run, by phase. Phase figures join Claude Code events to build-phase records on agent_id.",
   "schemaVersion": 39,
   "time": {
     "from": "now-7d",
@@ -527,27 +527,64 @@
       "type": "stat",
       "title": "Total cost (USD) and tokens per run",
       "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
+        "type": "loki",
+        "uid": "loki"
       },
       "targets": [
         {
           "refId": "A",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
-          "instant": true,
-          "expr": "sum by (build_run) (claude_code_cost_usage_USD_total * on (job, instance) group_left (build_run) target_info{build_run=\"$run\"})"
+          "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap cost_usd [$__range]))",
+          "legendFormat": "cost (USD)",
+          "queryType": "instant",
+          "instant": true
         },
         {
           "refId": "B",
           "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
+            "type": "loki",
+            "uid": "loki"
           },
-          "instant": true,
-          "expr": "sum by (build_run, type) (claude_code_token_usage_tokens_total * on (job, instance) group_left (build_run) target_info{build_run=\"$run\"})"
+          "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap input_tokens [$__range]))",
+          "legendFormat": "input tokens",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap output_tokens [$__range]))",
+          "legendFormat": "output tokens",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap cache_read_tokens [$__range]))",
+          "legendFormat": "cache-read tokens",
+          "queryType": "instant",
+          "instant": true
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(sum_over_time({service_name=\"claude-code\"} | build_run=\"$run\" | event_name=\"api_request\" | unwrap cache_creation_tokens [$__range]))",
+          "legendFormat": "cache-creation tokens",
+          "queryType": "instant",
+          "instant": true
         }
       ],
       "gridPos": {

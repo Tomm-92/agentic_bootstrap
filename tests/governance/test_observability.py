@@ -65,10 +65,6 @@ def test_collector_drops_user_identity():
     assert pipeline['processors'] == ['attributes/identity', 'batch']
 
 
-@pytest.mark.xfail(
-  strict=True,
-  reason='the run-total panel joins target_info, which drops or duplicates sessions',
-)
 def test_build_dashboard_totals_do_not_join_target_info():
   build = json.loads((STACK / 'grafana/dashboards/build.json').read_text())
   exprs = [t.get('expr', '') for p in build['panels'] for t in p.get('targets', [])]

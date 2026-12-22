@@ -208,4 +208,5 @@ prompt leaves the hook. The dashboard joins these records to Claude Code's event
 split by `build.session`.
 
 `cost_usd` is Claude Code's estimate, not your bill. It is fine for comparing phases and
-runs.
+runs. The run totals also come from Loki's events, because Prometheus's counters reset
+when a session is relaunched.
