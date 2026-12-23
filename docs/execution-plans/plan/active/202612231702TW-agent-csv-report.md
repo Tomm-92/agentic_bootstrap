@@ -71,8 +71,8 @@ Numbers in brackets are the spec's requirements. Every step also passes the repo
 and updates its own ledger rows.
 
 - [x] **Design:** the first proposal is written and committed (1 to 4).
-- [ ] **Owner:** apply the first proposal, then start the build session.
-- [ ] **Hook check:** the SessionStart message names the governance hash and this plan, and
+- [x] **Owner:** apply the first proposal, then start the build session.
+- [x] **Hook check:** the SessionStart message names the governance hash and this plan, and
       `.venv/bin/pytest -q tests/governance/test_hooks.py tests/governance/test_settings.py`
       passes.
 - [ ] **`skeleton`** (5 to 17)
@@ -152,6 +152,14 @@ Each step adds the verifier's output here.
   vulture: exit 0, no output.
 - No paid model call and no Docker command ran. A free probe with a scripted model
   confirmed the facts the spec marks **(probed)**.
+
+**Start and hook checks,** 2026-12-23, under governance `af2e2c4`:
+
+- The branch, the accepted intent and spec, the single active plan and the applied first
+  proposal (`ac1d712`) all hold.
+- SessionStart named the governance hash and this plan.
+- `pytest -q tests/governance/test_hooks.py`: `234 passed in 18.15s`.
+  `pytest -q tests/governance/test_settings.py`: `57 passed in 0.05s`.
 
 ## Decisions
 
