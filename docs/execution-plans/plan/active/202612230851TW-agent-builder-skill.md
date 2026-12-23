@@ -112,10 +112,10 @@ comment changes, so the apply changes the governance hash (GOV-006).
         it shares the prefix `agent-build`.
       - Skip the new cases while the gate under test has no `agent-builder` (decision 1).
 - [x] **The `Phase:` trailer case** in `test_hooks.py`: `check_trailers.sh` accepts it.
-- [ ] **Settings, `check_branch.sh` and `governance.yml` proposals,** plus the
+- [x] **Settings, `check_branch.sh` and `governance.yml` proposals,** plus the
       `test_settings.py` wiring case for `build_files.sh`. Skip that case while the
       settings under test have no `build_files.sh`.
-- [ ] **`build_files.sh` proposal and `test_build_files.py`.** Skip while `HOOKS_DIR` has
+- [x] **`build_files.sh` proposal and `test_build_files.py`.** Skip while `HOOKS_DIR` has
       no `build_files.sh`.
 - [ ] **`scripts/build_report.py` and `test_build_report.py`.** `summarise` on the
       baseline exports must give 535 requests and $30.66, the design session's $5.69,
