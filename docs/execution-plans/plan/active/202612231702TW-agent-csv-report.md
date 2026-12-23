@@ -84,7 +84,7 @@ and updates its own ledger rows.
 - [x] **`A02`** (18 to 29)
   - The free tests in 27 pass, each stage on a request with only its required fields.
   - `deferred`: the sandbox integration tests (28).
-- [ ] **`slice-profile_csv`** (30, 31)
+- [x] **`slice-profile_csv`** (30, 31)
   - Its tests and the first whole-request test pass.
   - `sample.csv`'s profile equals `good/stats.json`.
 - [ ] **`slice-write_report`** (32, 33)
@@ -225,6 +225,12 @@ Each step adds the verifier's output here.
     checks it. A heading number needs a dot or bracket, so `## 500 rows` is checked. An
     unlabelled timestamp, such as `2024-01-15 10:30`, counts as a phone number by the spec's
     definition, and asks the user to acknowledge it.
+15. `slice-profile_csv`: a row with more or fewer cells than the header is an error, which
+    the spec doesn't list. A stray comma would otherwise shift cells into the wrong columns
+    and give wrong statistics. Blank lines are skipped, as `csv.DictReader` does.
+16. `slice-profile_csv`: spaces around a cell or column name are dropped, so a cell of only
+    spaces is missing. A byte order mark, which Excel adds, is accepted. A column with no
+    values, or with a value such as `2024_01`, is `text`.
 
 ## Owner actions
 

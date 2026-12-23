@@ -2,6 +2,9 @@
 
 import hashlib
 import json
+import subprocess
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -19,6 +22,8 @@ REQUEST = {**MINIMAL, 'columns': [], 'questions': [], 'statistics': STATISTICS}
 OTHER = {**REQUEST, 'title': 'Another report'}
 PROPOSE = call('propose_intent', request=MINIMAL)
 APPROVE = call('approve_intent', request=REQUEST, work_item='w1')
+FIXTURES = agent.REPO / 'tests/fixtures/markdown-report'
+STATS = json.loads((FIXTURES / 'good/stats.json').read_text())
 CHAT = 'My favourite fruit is banana.'
 INVALID = [
   {**MINIMAL, 'csv_file': '../governance/rules.csv'},
@@ -232,3 +237,111 @@ async def test_a_second_work_item_in_the_session_is_refused(fake_llm, session, o
   assert 'new session' in responses['approve_intent']['error']
   assert (await session.state())['work_item'] == 'w1'
   assert [p.name for p in output.iterdir()] == ['w1']
+
+
+@pytest.fixture
+def profile(tmp_path, monkeypatch):
+  """Profiles a CSV file with this content, and returns the tool's response and the state."""
+  monkeypatch.setattr(agent, 'INPUT', tmp_path / 'input')
+  (tmp_path / 'input').mkdir()
+
+  def run(content, **request):
+    (tmp_path / 'input/sample.csv').write_bytes(content)
+    state = {'approved_intent': {**REQUEST, **request}}
+    context: Any = SimpleNamespace(state=state)
+    return agent.profile_csv(context), state
+
+  return run
+
+
+def test_the_sample_profile_equals_the_good_fixture(profile):
+  response, state = profile((FIXTURES / 'sample.csv').read_bytes())
+  assert response == {'status': 'success', **STATS}
+  assert state['csv_profile'] == STATS
+
+
+def test_only_the_requested_columns_and_statistics_are_returned(profile):
+  # `nan` isn't a finite number, so `b` is text and has no mean.
+  response, _ = profile(
+    b'a,b,c\n1,1,x\n,nan,x\n2,1,x\n', columns=['b', 'a'], statistics=['mean', 'missing']
+  )
+  assert response == {
+    'status': 'success',
+    'rows': 3,
+    'columns': 3,
+    'profile': [
+      {'name': 'a', 'type': 'numeric', 'missing': 1, 'mean': 1.5},
+      {'name': 'b', 'type': 'text', 'missing': 0},
+    ],
+  }
+
+
+def test_top_values_are_at_most_5_cut_to_40_characters(profile):
+  cells = ['x' * 41, 'x' * 41, *'abcde']
+  response, _ = profile('\n'.join(['h', *cells]).encode(), statistics=['top_values'])
+  [column] = response['profile']
+  assert column['top_values'] == [
+    {'value': 'x' * 40, 'count': 2},
+    *({'value': value, 'count': 1} for value in 'abcd'),
+  ]
+
+
+@pytest.mark.parametrize(
+  ('content', 'error'),
+  [
+    (b'caf\xe9\n1\n', "can't decode"),
+    (b'', 'no header'),
+    (b'a,a\n1,2\n', 'repeated'),
+    (b'b\n1\n', "no column ['a']"),
+    (b'a,b\n1,2,3\n', 'does not match its header'),
+  ],
+  ids=['not UTF-8', 'no header', 'repeated name', 'no such column', 'uneven row'],
+)
+def test_profile_csv_refuses_a_bad_file(profile, content, error):
+  response, state = profile(content, columns=['a'])
+  assert response['status'] == 'error'
+  assert error in response['error']
+  assert 'csv_profile' not in state
+
+
+def test_profile_csv_refuses_a_missing_file_or_a_link_out_of_input(profile, tmp_path):
+  response, _ = profile(b'a\n1\n', csv_file='missing.csv')
+  assert response['status'] == 'error'
+  (tmp_path / 'secret.csv').write_text('a\n1\n')
+  (tmp_path / 'input/link.csv').symlink_to(tmp_path / 'secret.csv')
+  response, state = profile(b'a\n1\n', csv_file='link.csv')
+  assert 'outside input/' in response['error']
+  assert 'csv_profile' not in state
+
+
+@pytest.mark.asyncio
+async def test_a_whole_request(fake_llm, session, output, monkeypatch):
+  def sandbox(command, **_):
+    [_, item, _] = command
+    (item / 'verify').mkdir()
+    summary = {'gate': 'pass', 'counts_by_severity': {}, 'stages': {}}
+    (item / 'verify/verify_summary.json').write_text(json.dumps(summary))
+
+  stand_in = SimpleNamespace(run=sandbox, CalledProcessError=subprocess.CalledProcessError)
+  monkeypatch.setattr(agent, 'subprocess', stand_in)
+  monkeypatch.setattr(agent, 'INPUT', FIXTURES)
+  review = {'verdict': 'accept', 'findings': []}
+  fake_llm.script = [
+    PROPOSE,
+    APPROVE,
+    call('analyst_agent', request=REQUEST, work_item='w1'),
+    call('profile_csv'),
+    call('run_verify'),
+    say('Analysed.'),
+    call('reviewer_agent', work_item='w1'),
+    say(json.dumps(review)),
+    say('Done.'),
+  ]
+  await session.say('Report on sample.csv')
+  responses = await session.confirm()
+  assert responses['profile_csv'] == {'status': 'success', **STATS}
+  assert responses['run_verify']['gate'] == 'pass'
+  state = await session.state()
+  assert state['csv_profile'] == STATS
+  assert state['review'] == review
+  assert (output / 'w1/RUN_RECORD.md').is_file()
