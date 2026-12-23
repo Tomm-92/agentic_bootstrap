@@ -87,7 +87,7 @@ and updates its own ledger rows.
 - [x] **`slice-profile_csv`** (30, 31)
   - Its tests and the first whole-request test pass.
   - `sample.csv`'s profile equals `good/stats.json`.
-- [ ] **`slice-write_report`** (32, 33)
+- [x] **`slice-write_report`** (32, 33)
   - A write closes the gate after a `pass` and after an acknowledgement.
   - The fix loop stops at `max_fix_iterations`.
 - [ ] **`slice-read_report`** (34 to 36)
@@ -238,6 +238,10 @@ Each step adds the verifier's output here.
 16. `slice-profile_csv`: spaces around a cell or column name are dropped, so a cell of only
     spaces is missing. A byte order mark, which Excel adds, is accepted. A column with no
     values, or with a value such as `2024_01`, is `text`.
+17. `slice-write_report`: the gate closes before the files are written, so a write that fails
+    halfway also needs a new verify.
+18. `slice-write_report`: once the verify runs are used up, `write_report` still works, with
+    the user's confirmation. Its report can't pass the gate, so the reviewer refuses it.
 
 ## Owner actions
 

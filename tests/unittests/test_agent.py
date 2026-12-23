@@ -314,6 +314,23 @@ def test_profile_csv_refuses_a_missing_file_or_a_link_out_of_input(profile, tmp_
   assert 'csv_profile' not in state
 
 
+def test_write_report_refuses_without_a_profile(output):
+  (output / 'w1').mkdir(parents=True)
+  context: Any = SimpleNamespace(state={'work_item': 'w1'})
+  response = agent.write_report('# Sample report', context)
+  assert response['status'] == 'error'
+  assert 'profile_csv' in response['error']
+  assert not list((output / 'w1').iterdir())
+
+
+def test_a_write_that_fails_is_an_error_and_closes_the_gate():
+  # The work item's folder doesn't exist.
+  state = {'work_item': 'w1', 'csv_profile': STATS, 'verify_gate': 'pass'}
+  context: Any = SimpleNamespace(state=state)
+  assert agent.write_report('# Sample report', context)['status'] == 'error'
+  assert state['verify_gate'] is None
+
+
 @pytest.mark.asyncio
 async def test_a_whole_request(fake_llm, session, output, monkeypatch):
   def sandbox(command, **_):
@@ -326,11 +343,14 @@ async def test_a_whole_request(fake_llm, session, output, monkeypatch):
   monkeypatch.setattr(agent, 'subprocess', stand_in)
   monkeypatch.setattr(agent, 'INPUT', FIXTURES)
   review = {'verdict': 'accept', 'findings': []}
+  # stats.json comes from the profile, whatever the report says.
+  report = '# Sample report\n\nThere are 999 rows.\n'
   fake_llm.script = [
     PROPOSE,
     APPROVE,
     call('analyst_agent', request=REQUEST, work_item='w1'),
     call('profile_csv'),
+    call('write_report', content=report),
     call('run_verify'),
     say('Analysed.'),
     call('reviewer_agent', work_item='w1'),
@@ -340,8 +360,23 @@ async def test_a_whole_request(fake_llm, session, output, monkeypatch):
   await session.say('Report on sample.csv')
   responses = await session.confirm()
   assert responses['profile_csv'] == {'status': 'success', **STATS}
+  # The user sees the text before it is written.
+  assert session.confirmation().args['originalFunctionCall']['args'] == {'content': report}
+  assert [p.name for p in output.rglob('*')] == ['w1', 'intent.json']
+
+  responses = await session.confirm()
+  assert responses['write_report'] == {'status': 'success', 'report_path': 'output/w1/report.md'}
+  assert (output / 'w1/report.md').read_text() == report
+  assert json.loads((output / 'w1/stats.json').read_text()) == STATS
   assert responses['run_verify']['gate'] == 'pass'
   state = await session.state()
   assert state['csv_profile'] == STATS
   assert state['review'] == review
-  assert (output / 'w1/RUN_RECORD.md').is_file()
+  assert [p.name for p in output.iterdir()] == ['w1']
+  assert {p.name for p in (output / 'w1').iterdir()} == {
+    'intent.json',
+    'report.md',
+    'stats.json',
+    'verify',
+    'RUN_RECORD.md',
+  }

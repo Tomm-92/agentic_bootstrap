@@ -298,7 +298,12 @@ async def approved():
   """A session whose request is already approved."""
   runner = InMemoryRunner(app=agent.app)
   request = agent.AnalysisRequest.model_validate(REQUEST)
-  state = {'approved_intent': REQUEST, 'intent_sha': agent._sha(request), 'work_item': 'w1'}
+  state = {
+    'approved_intent': REQUEST,
+    'intent_sha': agent._sha(request),
+    'work_item': 'w1',
+    'csv_profile': STATS,
+  }
   return Session(
     runner,
     await runner.session_service.create_session(app_name=runner.app_name, user_id='u', state=state),
@@ -308,6 +313,7 @@ async def approved():
 ANALYSE = call('analyst_agent', request=REQUEST, work_item='w1')
 REVIEW = call('reviewer_agent', work_item='w1')
 VERIFY = call('run_verify')
+WRITE = call('write_report', content='# Sample report')
 
 
 def _verify_responses(session):
@@ -437,4 +443,50 @@ async def test_the_reviewer_is_refused(fake_llm, sandbox, item, approved, findin
   review = agent.Review.model_validate(responses['reviewer_agent'])
   assert review.verdict == 'reject'
   assert 'VER-001' in review.findings[0]
+  assert not (item / 'RUN_RECORD.md').exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('findings', [[], [HIGH]], ids=['pass', 'acknowledged'])
+async def test_a_write_closes_the_gate(fake_llm, sandbox, item, approved, findings):
+  sandbox.append(findings)
+  if findings:
+    fake_llm.script = [ANALYSE, VERIFY, VERIFY]
+    await approved.say('Go')
+    fake_llm.script = [WRITE]
+    await approved.confirm()
+    assert (await approved.state())['acknowledged'] is True
+  else:
+    fake_llm.script = [ANALYSE, VERIFY, WRITE]
+    await approved.say('Go')
+  # Asking to write changes nothing.
+  assert (await approved.state())['verify_gate']
+
+  fake_llm.script = [say('Rewritten.'), REVIEW, say('Done.')]
+  responses = await approved.confirm()
+  assert (item / 'report.md').read_text() == '# Sample report'
+  state = await approved.state()
+  assert state['verify_gate'] is None
+  assert state['acknowledged'] is False
+  assert state['pending_high'] == []
+  assert state['verify_counts'] == {}
+  assert state['verify_runs'] == 1
+  assert 'VER-001' in str(responses['reviewer_agent'])
+
+
+@pytest.mark.asyncio
+async def test_the_fix_loop_stops_at_max_fix_iterations(fake_llm, sandbox, item, approved):
+  fixes = yaml.safe_load(THRESHOLDS)['max_fix_iterations']
+  fake_llm.script = [ANALYSE, WRITE]
+  await approved.say('Go')
+  for _ in range(1 + fixes):
+    sandbox.append([CRITICAL])
+    fake_llm.script = [VERIFY, WRITE]
+    responses = await approved.confirm()
+    assert responses['run_verify']['gate'] == 'block'
+  # The sandbox has no result left, so another run would fail the test.
+  fake_llm.script = [VERIFY, say('Stopped.'), REVIEW, say('Done.')]
+  responses = await approved.confirm()
+  assert 'Stop' in responses['run_verify']['error']
+  assert 'VER-001' in str(responses['reviewer_agent'])
   assert not (item / 'RUN_RECORD.md').exists()

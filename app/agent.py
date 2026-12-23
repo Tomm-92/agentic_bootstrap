@@ -211,6 +211,37 @@ def profile_csv(tool_context: ToolContext) -> dict[str, Any]:
   return {'status': 'success', **profile}
 
 
+def write_report(content: str, tool_context: ToolContext) -> dict[str, Any]:
+  """Asks the user to confirm the report's text, and writes it with the computed statistics.
+
+  A write replaces the last report, so it must be verified again.
+
+  Args:
+    content: The whole report, in Markdown.
+
+  Returns:
+    A dict with a `status` key, and the `report_path`, or an `error` key.
+  """
+  state = tool_context.state
+  if 'csv_profile' not in state:
+    return {'status': 'error', 'error': 'There are no statistics yet. Call profile_csv first.'}
+  # Closed before the write, so one that fails halfway can't keep an old gate open.
+  state['verify_gate'] = None
+  state['verify_counts'] = {}
+  state['acknowledged'] = False
+  state['pending_high'] = []
+  folder = plugin.output_root / state['work_item']
+  try:
+    (folder / 'report.md').write_text(content)
+    (folder / 'stats.json').write_text(json.dumps(state['csv_profile'], indent=2))
+  except OSError as error:
+    return {'status': 'error', 'error': f'Cannot write the report: {error}'}
+  return {
+    'status': 'success',
+    'report_path': f'{plugin.output_root.name}/{state["work_item"]}/report.md',
+  }
+
+
 def run_verify(tool_context: ToolContext) -> dict[str, Any]:
   """Verifies the work item in the sandbox, and returns the gate.
 
@@ -362,8 +393,9 @@ analyst_agent = Agent(
     and question, and keep to 200 lines.
     Quote numbers only as the computed statistics give them. Never work out new ones, such as
     percentages or differences.
+    Write it with write_report, which asks the user to confirm the text. If they reject it, stop.
     Once the report is written, call run_verify, and act on the gate it returns:
-    - block: fix the findings, write the report again, and call run_verify again.
+    - block: fix the findings, call write_report again, and then run_verify again.
     - acknowledge: call run_verify again, so that the user can accept the high findings. If they
       reject them, stop.
     - an error: call run_verify again, unless it tells you to stop.
@@ -380,6 +412,7 @@ analyst_agent = Agent(
   after_tool_callback=show_high_findings,
   tools=[
     profile_csv,
+    governed_tool(REPO, write_report),
     # Only accepting high findings needs the user, not verifying.
     governed_tool(
       REPO, run_verify, lambda tool_context: bool(tool_context.state.get('pending_high'))
