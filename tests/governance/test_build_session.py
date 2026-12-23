@@ -37,21 +37,29 @@ def repo(tmp_path):
   shutil.copy(LAUNCHER, tmp_path / 'scripts')
   bin_dir = tmp_path / 'bin'
   bin_dir.mkdir()
-  for name, body in {
-    'claude': f'env >{tmp_path}/env\nprintf "%s\\n" "$@" >{tmp_path}/args',
-    'curl': 'exit "${CURL_EXIT:-0}"',
+  (tmp_path / '.venv/bin').mkdir(parents=True)
+  # Each stub logs its call, so the tests see the order: claude, sleep, then the report.
+  for path, body in {
+    bin_dir / 'claude': f'env >{tmp_path}/env\nprintf "%s\\n" "$@" >{tmp_path}/args\n'
+    f'echo claude >>{tmp_path}/calls\nexit "${{CLAUDE_EXIT:-0}}"',
+    bin_dir / 'curl': 'exit "${CURL_EXIT:-0}"',
+    bin_dir / 'sleep': f'echo "sleep $*" >>{tmp_path}/calls',
+    tmp_path / '.venv/bin/python': f'echo "python $*" >>{tmp_path}/calls\n'
+    'exit "${REPORT_EXIT:-0}"',
   }.items():
-    (bin_dir / name).write_text(f'#!/bin/bash\n{body}\n')
-    (bin_dir / name).chmod(0o755)
+    path.write_text(f'#!/bin/bash\n{body}\n')
+    path.chmod(0o755)
   return tmp_path
 
 
-def launch(repo, *args, curl_exit=0):
+def launch(repo, *args, curl_exit=0, claude_exit=0, report_exit=0):
   env = {
     **{k: v for k, v in os.environ.items() if not k.startswith('OTEL_')},
     **dict.fromkeys(CONTENT, 'true'),
     'PATH': f'{repo}/bin:{os.environ["PATH"]}',
     'CURL_EXIT': str(curl_exit),
+    'CLAUDE_EXIT': str(claude_exit),
+    'REPORT_EXIT': str(report_exit),
   }
   env.pop('BUILD_TELEMETRY_RUN', None)
   env.pop('CLAUDE_CODE_ENABLE_TELEMETRY', None)
@@ -121,6 +129,28 @@ def test_no_collector_runs_unmeasured(repo):
   assert not [k for k in env if k.startswith('OTEL_') or k == 'CLAUDE_CODE_ENABLE_TELEMETRY']
   assert (repo / 'args').read_text().split() == ['--resume']
   assert not (repo / 'output').exists()
+
+
+def calls(repo):
+  return (repo / 'calls').read_text().splitlines()
+
+
+@pytest.mark.parametrize('claude_exit', [0, 3])
+def test_a_measured_exit_writes_the_report_and_keeps_claudes_status(repo, claude_exit):
+  result = launch(repo, 'build', 'r1', claude_exit=claude_exit)
+  assert result.returncode == claude_exit
+  assert calls(repo) == ['claude', 'sleep 10', 'python scripts/build_report.py r1']
+
+
+def test_a_failed_report_says_how_to_rerun_it(repo):
+  result = launch(repo, 'design', 'r1', report_exit=1)
+  assert result.returncode == 0
+  assert 'run: .venv/bin/python scripts/build_report.py r1' in result.stderr
+
+
+def test_an_unmeasured_exit_writes_no_report(repo):
+  assert launch(repo, 'build', '--no-collector', claude_exit=3).returncode == 3
+  assert calls(repo) == ['claude']
 
 
 @pytest.mark.parametrize('args', [(), ('deploy',)])

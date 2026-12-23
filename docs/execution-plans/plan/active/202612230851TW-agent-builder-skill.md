@@ -121,7 +121,7 @@ comment changes, so the apply changes the governance hash (GOV-006).
       baseline exports must give 535 requests and $30.66, the design session's $5.69,
       and A03 at $5.11 over 13.0 minutes. The file table must say there are no records.
       No session ID, `user_email` or prompt may appear in the output.
-- [ ] **The launcher change, and the `test_build_session.py` cases.** Stub `sleep` and
+- [x] **The launcher change, and the `test_build_session.py` cases.** Stub `sleep` and
       `.venv/bin/python` on the path. Edit the launcher with the Edit tool (risk 2).
 - [ ] **References:** the `rules.yaml`, `project_governance.md` and
       `agent_deployment.md` proposals, then `README.md` and `observability/README.md`.
