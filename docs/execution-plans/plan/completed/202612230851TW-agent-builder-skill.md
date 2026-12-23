@@ -136,9 +136,9 @@ comment changes, so the apply changes the governance hash (GOV-006).
 - [x] **Write `## Next session`,** because the apply changes the governance hash
       (GOV-006). Update `handover-agent-gov.md`'s "Where things stand". Commit, then stop
       for the owner to apply.
-- [ ] **In a new session, after the apply commit:** remove decision 1's skips in one
+- [x] **In a new session, after the apply commit:** remove decision 1's skips in one
       commit, changing no assertion. Run the checks against the live files.
-- [ ] Move this plan to `completed/`, and commit.
+- [x] Move this plan to `completed/`, and commit.
 
 ## Risks
 
@@ -174,7 +174,7 @@ $ (read-only check: proposed AGENTS.md protected list against the proposed setti
 
 The 9 skips are the old gate's cases (decision 3).
 
-**The live tree**, through the `verifier` subagent:
+**The live tree before the apply**, through the `verifier` subagent:
 
 ```text
 $ echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh
@@ -191,6 +191,19 @@ $ .venv/bin/pytest -q
 The skips include decision 1's, in `test_agent_builder.py`, `test_build_files.py`,
 `test_hooks.py`'s new gate cases and `test_settings.py`'s wiring case.
 
+**The live tree after the apply** (68ceeb1) and the skip removal (a6c56c7), 2026-12-23,
+through the `verifier` subagent:
+
+```text
+$ echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh
+(no output; exit code 0)
+
+$ .venv/bin/pytest -q -rs
+753 passed, 1 deselected in 53.09s
+```
+
+No test is skipped, so every case decision 1 held back now runs against the live files.
+
 **The report against the baseline:** `test_build_report.py` passes, with 535 requests and
 $30.66, design $5.69, and A03 $5.11 over 13.0 minutes, matching
 `docs/records/build-baseline/README.md`.
@@ -203,6 +216,9 @@ acceptance criteria and ledger line. The MVP rule is in the introduction.
 live session, a running stack and the owner's terminal. They are Owner actions 2.
 
 ## Next session
+
+**Done 2026-12-23:** the owner applied the proposal in 68ceeb1, and the steps below were
+followed. Owner actions 2 and 3 remain.
 
 **Where the work stands.** Everything to the apply is done and committed on
 `governance/agent-builder-skill`. The protected files are in `proposals/202612230851TW/`:
@@ -302,7 +318,7 @@ governance hash changes, so start a new session (GOV-006).
 
 ## Owner actions
 
-1. Review `proposals/202612230851TW/`, then apply it in one commit, which also deletes
+1. **Done 2026-12-23 (68ceeb1).** Review `proposals/202612230851TW/`, then apply it in one commit, which also deletes
    the folder. The governance hash changes, so start a new session afterwards.
 2. Spec requirement 37's checks, after the apply:
    - `/agent-builder` shows in the `/` menu, and `/agent-builder foo` prints usage
