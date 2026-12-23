@@ -94,16 +94,16 @@ comment changes, so the apply changes the governance hash (GOV-006).
 
       Record each result in Decisions. If `tool_use_id` is missing, use the spec's
       fallback, a join on the session and the nearest time, and say so.
-- [ ] **`agent_governance.md` proposal:** the introduction with the MVP floor, A01–A05
+- [x] **`agent_governance.md` proposal:** the introduction with the MVP floor, A01–A05
       with their `A0N.k` sections, the acceptance criteria and the ledger. At most 350
       lines. Check each row of "What moves where" against today's file.
-- [ ] **The skill proposal**, `SKILL.md` (at most 300 lines) and `step.md` (at most 60).
+- [x] **The skill proposal**, `SKILL.md` (at most 300 lines) and `step.md` (at most 60).
       It cites sections by ID and copies no requirement. It writes its own grilling
       instructions, with a link to `/grill-me`.
-- [ ] **`test_agent_builder.py`**, reading `AGENT_BUILDER_ROOT`. Skip while the root has
+- [x] **`test_agent_builder.py`**, reading `AGENT_BUILDER_ROOT`. Skip while the root has
       no `.claude/skills/agent-builder/SKILL.md` (decision 1).
-- [ ] **`docs/agent_feature_backlog.md`**, and the `AGENTS.md` proposal.
-- [ ] **Gate proposal.** The design match `(^|[[:space:]])/agent-builder[[:space:]]+design\b`,
+- [x] **`docs/agent_feature_backlog.md`**, and the `AGENTS.md` proposal.
+- [x] **Gate proposal.** The design match `(^|[[:space:]])/agent-builder[[:space:]]+design\b`,
       case ignored, and the build match `governance/agent-build-*`. Remove the old
       phrase, the `governance/agent-purpose` branch and the `A00-*` plan condition.
 - [ ] **`test_hooks.py` gate cases**, in their own commit, giving the reason: spec
