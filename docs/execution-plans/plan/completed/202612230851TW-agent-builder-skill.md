@@ -212,13 +212,24 @@ $30.66, design $5.69, and A03 $5.11 over 13.0 minutes, matching
 in the proposed `agent_governance.md` or `SKILL.md`. Each `## A0N` group keeps its
 acceptance criteria and ledger line. The MVP rule is in the introduction.
 
-**Spec requirement 37, the owner's checks: `deferred`.** They need the applied skill in a
-live session, a running stack and the owner's terminal. They are Owner actions 2.
+**Spec requirement 37, the owner's checks: `pass`,** 2026-12-23, after the apply. They
+were `deferred` until then, because they need a live session, a running stack and the
+owner's terminal. The owner ran them on `governance/agent-builder-skill`:
+
+| Check | Result |
+| --- | --- |
+| `/agent-builder` in the `/` menu, with its hint | Pass, reported by the owner |
+| `/agent-builder foo` | Pass: printed only the usage line |
+| `/agent-builder build` stops at start check 1 | Pass, on this branch: `main` has no skill until the merge, and neither branch matches `governance/agent-build-*` |
+| `/agent-builder design` in plain `claude` | Pass: blocked by the gate, reported by the owner |
+| A measured Read (run `live-check`) | Pass: one `files.jsonl` line for `README.md`, whose `tool_use_id` matches one Loki `tool_result`, a `Read` of 32,581 bytes |
+| The report on exit | Pass: written by the launcher, with 4 requests, the last at 11:45 UTC. Loki, queried later, also has 4, the last at 11:45:14 |
+| `build_report.py baseline` | Pass: 535 requests and $30.66, design 88 and $5.69, A03 $5.11 over 13.0 minutes |
 
 ## Next session
 
 **Done 2026-12-23:** the owner applied the proposal in 68ceeb1, and the steps below were
-followed. Owner actions 2 and 3 remain.
+followed. Owner action 3 remains.
 
 **Where the work stands.** Everything to the apply is done and committed on
 `governance/agent-builder-skill`. The protected files are in `proposals/202612230851TW/`:
@@ -285,7 +296,8 @@ governance hash changes, so start a new session (GOV-006).
    - **UserPromptSubmit's `prompt` for a typed `/skill args`:** the binary has no text
      on it. That rests on the hooks reference, which says the hook "receives that line
      as you typed it rather than the expanded skill content". Owner actions 2 gains a
-     check that `/agent-builder design` in plain `claude` is blocked.
+     check that `/agent-builder design` in plain `claude` is blocked. It was, on
+     2026-12-23, so the hook does receive the line as typed.
 3. **The old gate cases keep running until the apply.** `test_hooks.py` reads which gate
    it has (`NEW_GATE`). The old cases skip under the new gate, and the new ones skip
    under the old gate. The build-run case's branch follows the gate too. So the live
@@ -320,7 +332,7 @@ governance hash changes, so start a new session (GOV-006).
 
 1. **Done 2026-12-23 (68ceeb1).** Review `proposals/202612230851TW/`, then apply it in one commit, which also deletes
    the folder. The governance hash changes, so start a new session afterwards.
-2. Spec requirement 37's checks, after the apply:
+2. **Done 2026-12-23** (see Proof). Spec requirement 37's checks, after the apply:
    - `/agent-builder` shows in the `/` menu, and `/agent-builder foo` prints usage
    - `/agent-builder build` on `main` stops at start check 1
    - `/agent-builder design` in plain `claude`, not the launcher, is blocked by the gate
