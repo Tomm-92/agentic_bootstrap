@@ -117,7 +117,7 @@ comment changes, so the apply changes the governance hash (GOV-006).
       settings under test have no `build_files.sh`.
 - [x] **`build_files.sh` proposal and `test_build_files.py`.** Skip while `HOOKS_DIR` has
       no `build_files.sh`.
-- [ ] **`scripts/build_report.py` and `test_build_report.py`.** `summarise` on the
+- [x] **`scripts/build_report.py` and `test_build_report.py`.** `summarise` on the
       baseline exports must give 535 requests and $30.66, the design session's $5.69,
       and A03 at $5.11 over 13.0 minutes. The file table must say there are no records.
       No session ID, `user_email` or prompt may appear in the output.
