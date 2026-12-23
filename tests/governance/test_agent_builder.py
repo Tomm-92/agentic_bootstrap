@@ -15,11 +15,6 @@ SKILL = ROOT / '.claude/skills/agent-builder'
 REQUIREMENTS = ROOT / 'docs/bootstrap-implementation/agent_governance.md'
 CITATION = re.compile(r'\bA0[1-5]\.\d+\b')
 
-# Plan 202612230851TW decision 1: the skill is a proposal until the owner applies it.
-pytestmark = pytest.mark.skipif(
-  not (SKILL / 'SKILL.md').exists(), reason='no agent-builder skill under AGENT_BUILDER_ROOT'
-)
-
 
 def sections():
   return set(re.findall(r'^### (A0[1-5]\.\d+) ', REQUIREMENTS.read_text(), re.MULTILINE))

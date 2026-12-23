@@ -120,20 +120,10 @@ def test_session_start_reports_hash_session_and_plan(repo):
 
 DESIGN = 'Run the design session in docs/bootstrap-implementation/agent_governance.md.'
 MARKER = {'BUILD_TELEMETRY_RUN': 'run-1'}
-# Plan 202612230851TW, decision 1: the old cases test the live gate and the new ones the
-# proposal, until the apply commit. The commit after it deletes the old cases.
-NEW_GATE = 'agent-builder' in (HOOKS / 'governance_gate.sh').read_text()
-old_gate = pytest.mark.skipif(NEW_GATE, reason='the gate under test is the new one')
-new_gate = pytest.mark.skipif(not NEW_GATE, reason='the gate under test has no agent-builder')
-BUILD_BRANCH = 'governance/agent-build-csv-report' if NEW_GATE else 'governance/agent-purpose'
 
 
 def _build_branch(repo):
-  repo.git('switch', '-q', '-c', BUILD_BRANCH)
-
-
-def _a00_plan(repo):
-  add_plan(repo, 'A00-agent-purpose.md')
+  repo.git('switch', '-q', '-c', 'governance/agent-build-csv-report')
 
 
 def _main(repo):
@@ -148,7 +138,6 @@ def _deployment_plan(repo):
   add_plan(repo, '202612061123TM-agent-deployment.md')
 
 
-@new_gate
 @pytest.mark.parametrize(
   ('setup', 'prompt', 'kind'),
   [
@@ -168,7 +157,6 @@ def test_agent_builder_sessions_need_the_launcher(repo, setup, prompt, kind):
   assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt, env=MARKER))
 
 
-@new_gate
 @pytest.mark.parametrize(
   'setup',
   [
@@ -183,36 +171,6 @@ def test_agent_builder_sessions_need_the_launcher(repo, setup, prompt, kind):
 @pytest.mark.parametrize('prompt', ['Build plan 0001.', 'Summarise agent_governance.md.', DESIGN])
 def test_other_sessions_need_no_launcher_now(repo, setup, prompt):
   setup(repo)
-  assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt))
-
-
-@old_gate
-@pytest.mark.parametrize(
-  ('setup', 'prompt', 'kind'),
-  [
-    (_build_branch, 'Build plan A00.', 'build'),
-    (_a00_plan, 'Build plan A00.', 'build'),
-    (_main, DESIGN, 'design'),
-    (_main, f'{DESIGN.upper()} The purpose inputs are in notes.md.', 'design'),
-    (_build_branch, DESIGN, 'design'),
-  ],
-  ids=['build branch', 'A00 plan', 'design phrase', 'design phrase in capitals', 'resumed design'],
-)
-def test_design_and_build_sessions_need_the_launcher(repo, setup, prompt, kind):
-  setup(repo)
-  result = repo.gate('UserPromptSubmit', prompt=prompt)
-  assert blocked(result)
-  assert f'scripts/build_session.sh {kind}' in json.loads(result.stdout)['reason']
-  assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt, env=MARKER))
-
-
-@old_gate
-@pytest.mark.parametrize('branch', ['main', 'governance/build-telemetry'])
-@pytest.mark.parametrize('prompt', ['Build plan 0001.', 'Summarise agent_governance.md.'])
-def test_other_sessions_need_no_launcher(repo, branch, prompt):
-  if branch != 'main':
-    repo.git('switch', '-q', '-c', branch)
-  add_plan(repo)
   assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt))
 
 

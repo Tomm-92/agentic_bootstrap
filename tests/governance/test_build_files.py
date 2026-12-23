@@ -14,8 +14,6 @@ HOOKS = Path(os.environ.get('HOOKS_DIR', '.claude/hooks'))
 HOOKS = HOOKS if HOOKS.is_absolute() else PROJECT / HOOKS
 HOOK = HOOKS / 'build_files.sh'
 PRIVATE = 'private file content'
-# Plan 202612230851TW, decision 1: the hook is a proposal until the apply.
-pytestmark = pytest.mark.skipif(not HOOK.exists(), reason='build_files.sh is not applied yet')
 
 
 def run(tmp_path, stdin, run_label='run-1'):

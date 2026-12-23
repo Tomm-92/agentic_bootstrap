@@ -109,8 +109,6 @@ def test_build_phase_hook_is_wired():
   assert any('build_phase.sh' in c for c in _commands('SubagentStop'))
 
 
-# Plan 202612230851TW, decision 1: the live settings gain build_files.sh at the apply.
-@pytest.mark.skipif('build_files.sh' not in json.dumps(SETTINGS), reason='not applied yet')
 def test_build_files_hook_is_wired():
   assert any('build_files.sh' in c for c in _matched('PostToolUse', 'Read|Write|Edit'))
 
