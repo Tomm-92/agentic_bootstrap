@@ -85,7 +85,7 @@ comment changes, so the apply changes the governance hash (GOV-006).
 
 - [x] Write this plan to `plan/active/`, and commit it with the `Governance:` and
       `Plan: 202612230851TW` trailers.
-- [ ] **Verify the doc facts** (concerns 5, 9 and 11) against the installed Claude Code
+- [x] **Verify the doc facts** (concerns 5, 9 and 11) against the installed Claude Code
       2.1.353, by reading its binary's schemas and strings, as plan 202612042212TW did:
       - the UserPromptSubmit `prompt` for a typed `/skill args`
       - `disable-model-invocation`, `$0` and `argument-hint`
@@ -171,6 +171,22 @@ comment changes, so the apply changes the governance hash (GOV-006).
    With the env vars pointed at the proposal, they all run. After the apply, one commit
    removes the skips. The report, launcher and trailer tests aren't protected, so they
    always run.
+2. **The doc facts, checked in Claude Code 2.1.353** (`~/.local/share/claude/versions/2.1.353`,
+   by its strings):
+   - **PostToolUse input** is "JSON with tool_name, tool_input, tool_response, and
+     tool_use_id", plus the common `session_id`. So `build_files.sh` takes
+     `tool_use_id` directly, and the spec's time-window fallback isn't needed.
+   - **`disable-model-invocation`** is a frontmatter key. The binary says a skill set
+     to it "cannot be invoked via the" Skill tool, and that "a `/name` in the text does
+     not count as the user typing it".
+   - **`argument-hint`** is a frontmatter key.
+   - **Arguments:** the binary substitutes `$` followed by a digit or `ARGUMENTS`, and
+     appends `ARGUMENTS: <value>` when no placeholder takes them. So `$0` is the first
+     argument.
+   - **UserPromptSubmit's `prompt` for a typed `/skill args`:** the binary has no text
+     on it. That rests on the hooks reference, which says the hook "receives that line
+     as you typed it rather than the expanded skill content". Owner actions 2 gains a
+     check that `/agent-builder design` in plain `claude` is blocked.
 
 ## Owner actions
 
@@ -179,6 +195,7 @@ comment changes, so the apply changes the governance hash (GOV-006).
 2. Spec requirement 37's checks, after the apply:
    - `/agent-builder` shows in the `/` menu, and `/agent-builder foo` prints usage
    - `/agent-builder build` on `main` stops at start check 1
+   - `/agent-builder design` in plain `claude`, not the launcher, is blocked by the gate
    - a measured Read writes a `files.jsonl` line that matches a Loki `tool_result`
    - exiting a measured session writes its report, including the last request
    - `build_report.py baseline` matches the baseline record, before about 2027-01-10
