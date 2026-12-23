@@ -1,10 +1,22 @@
 # TOOL-001. Every product-agent tool, with its tier. `paths` and `targets` name the
-# arguments that hold a path or an external target. Phase A01 adds the real tools.
+# arguments that hold a path or an external target.
 # ADK exposes each single_turn sub-agent to its parent as a tool named after it, so
 # roll_agent and prime_agent are tiered here too. transfer_to_agent is left unlisted,
 # so the policy denies it (spec 202612042114TW).
+# The first four entries are the dice/prime sample's, and go once the CSV-report agent
+# replaces it. The rest are that agent's (spec 202612231702TW). None of its tools takes a
+# path: each builds its own from the approved request or the work item.
 tools:
   roll_agent: {tier: free, rules: [TOOL-001], paths: [], targets: []}
   prime_agent: {tier: free, rules: [TOOL-001], paths: [], targets: []}
   roll_die: {tier: free, rules: [TOOL-001], paths: [], targets: []}
   check_prime: {tier: free, rules: [TOOL-001], paths: [], targets: []}
+  propose_intent: {tier: free, rules: [TOOL-001, SPEC-001], paths: [], targets: []}
+  approve_intent: {tier: confirm, rules: [TOOL-001, SPEC-001, FS-001], paths: [], targets: []}
+  profile_csv: {tier: free, rules: [TOOL-001, DATA-001], paths: [], targets: []}
+  write_report: {tier: confirm, rules: [TOOL-001, FS-001, VER-001], paths: [], targets: []}
+  run_verify: {tier: confirm, rules: [TOOL-001, SBX-001, VER-001], paths: [], targets: []}
+  read_report: {tier: free, rules: [TOOL-001, REV-001], paths: [], targets: []}
+  analyst_agent: {tier: free, rules: [TOOL-001, SPEC-001], paths: [], targets: []}
+  reviewer_agent: {tier: free, rules: [TOOL-001, REV-001], paths: [], targets: []}
+  set_model_response: {tier: free, rules: [TOOL-001], paths: [], targets: []}

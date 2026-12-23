@@ -34,7 +34,8 @@
       "Bash(*claude* -p*)",
       "Bash(*claude* --print*)",
       "Bash(*build_session.sh design*)",
-      "Bash(*build_session.sh build*)"
+      "Bash(*build_session.sh build*)",
+      "Bash(*eval_pass_rate*)"
     ],
     "disableBypassPermissionsMode": "disable"
   },
