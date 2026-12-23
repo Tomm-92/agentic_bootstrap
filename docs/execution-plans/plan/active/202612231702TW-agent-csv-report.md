@@ -90,7 +90,7 @@ and updates its own ledger rows.
 - [x] **`slice-write_report`** (32, 33)
   - A write closes the gate after a `pass` and after an acknowledgement.
   - The fix loop stops at `max_fix_iterations`.
-- [ ] **`slice-read_report`** (34 to 36)
+- [x] **`slice-read_report`** (34 to 36)
   - The whole-request test covers every tool.
   - `deferred`: the end-to-end run (36).
 - [ ] **`A04`** (37 to 43)
@@ -252,6 +252,13 @@ Each step adds the verifier's output here.
     halfway also needs a new verify.
 18. `slice-write_report`: once the verify runs are used up, `write_report` still works, with
     the user's confirmation. Its report can't pass the gate, so the reviewer refuses it.
+19. `slice-read_report`: the end-to-end test profiles `sample.csv` from the fixtures and writes
+    to a temporary folder, so it needs no `input/` and leaves nothing in `output/`. It checks the
+    gate and the run record, not the verdict, because requirement 36 asks only for the gate. The
+    `happy` eval case checks the verdict.
+20. `slice-read_report`: the reviewer now replies through `set_model_response`. ADK returns a
+    reply with a wrong field to the reviewer to correct (seen in a throwaway test), so risk 7
+    is left only for a reply in plain text that isn't JSON, and for the budget.
 
 ## Owner actions
 

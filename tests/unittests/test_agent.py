@@ -331,6 +331,31 @@ def test_a_write_that_fails_is_an_error_and_closes_the_gate():
   assert state['verify_gate'] is None
 
 
+def test_read_report_returns_the_approved_work_items_files(output):
+  for name in ('w1', 'w2'):
+    (output / name).mkdir(parents=True)
+    (output / name / 'report.md').write_text(f'# {name}')
+    (output / name / 'stats.json').write_text(json.dumps({'rows': name}))
+  context: Any = SimpleNamespace(state={'work_item': 'w1', 'approved_intent': REQUEST})
+  assert agent.read_report(context) == {
+    'status': 'success',
+    'report': '# w1',
+    'stats': {'rows': 'w1'},
+    'request': REQUEST,
+  }
+
+
+@pytest.mark.parametrize('missing', ['report.md', 'stats.json'])
+def test_read_report_refuses_a_missing_file(output, missing):
+  (output / 'w1').mkdir(parents=True)
+  for name in {'report.md', 'stats.json'} - {missing}:
+    (output / 'w1' / name).write_text('{}')
+  context: Any = SimpleNamespace(state={'work_item': 'w1', 'approved_intent': REQUEST})
+  response = agent.read_report(context)
+  assert response['status'] == 'error'
+  assert missing in response['error']
+
+
 @pytest.mark.asyncio
 async def test_a_whole_request(fake_llm, session, output, monkeypatch):
   def sandbox(command, **_):
@@ -354,7 +379,8 @@ async def test_a_whole_request(fake_llm, session, output, monkeypatch):
     call('run_verify'),
     say('Analysed.'),
     call('reviewer_agent', work_item='w1'),
-    say(json.dumps(review)),
+    call('read_report'),
+    call('set_model_response', **review),
     say('Done.'),
   ]
   await session.say('Report on sample.csv')
@@ -369,6 +395,14 @@ async def test_a_whole_request(fake_llm, session, output, monkeypatch):
   assert (output / 'w1/report.md').read_text() == report
   assert json.loads((output / 'w1/stats.json').read_text()) == STATS
   assert responses['run_verify']['gate'] == 'pass'
+  assert responses['read_report'] == {
+    'status': 'success',
+    'report': report,
+    'stats': STATS,
+    'request': REQUEST,
+  }
+  [reviewer, _] = [r for r in fake_llm.requests if 'read_report' in r.tools_dict]
+  assert set(reviewer.tools_dict) == {'read_report', 'set_model_response'}
   state = await session.state()
   assert state['csv_profile'] == STATS
   assert state['review'] == review
