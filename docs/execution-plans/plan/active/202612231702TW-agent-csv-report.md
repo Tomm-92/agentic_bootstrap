@@ -195,6 +195,13 @@ Each step adds the verifier's output here.
   stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
 - Not run: `tests/integration/test_sandbox.py`, which needs Docker (owner batch).
 
+**`slice-profile_csv`,** 2026-12-23, the verifier on `30ece2f`:
+
+- `checks_on_stop.sh` with `force`: exit 0, no output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
+  `profile_csv` runs after that point, so only the unit tests cover it.
+
 ## Decisions
 
 1. `eval_runs` goes from 5 to 3. The owner's choice, from the purpose inputs.
