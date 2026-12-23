@@ -160,9 +160,8 @@ curl -s localhost:3200/ready
 
 ## Telemetry from build sessions
 
-The stack also records the Claude Code sessions that run
-`docs/bootstrap-implementation/agent_governance.md`, so you can see where a run spends
-cost, tokens and time. Open Dashboards → Build telemetry and choose a `build.run`.
+The stack also records the Claude Code sessions that run the `/agent-builder` skill, so
+you can see where a run spends cost, tokens and time. Open Dashboards → Build telemetry and choose a `build.run`.
 
 **The launcher.** Claude Code ignores OpenTelemetry variables in the repo's
 `.claude/settings.json`, so they have to be in its environment when it starts. Start the
@@ -180,7 +179,9 @@ design session with `scripts/build_session.sh design`, and the build session wit
   continues the newest run in `output/build-telemetry/runs.jsonl`. Give a label as the
   second argument to choose your own, such as `scripts/build_session.sh design baseline`;
 - refuses to start when the collector doesn't answer on `127.0.0.1:4318`. Pass
-  `--no-collector` as the second argument to run a session unmeasured.
+  `--no-collector` as the second argument to run a session unmeasured;
+- when a measured session exits, waits 10 seconds for the collector, writes the run's
+  report (see "The report" below), and exits with `claude`'s own status.
 
 It needs `curl` and `jq`. Starting it is a paid run, so agents may start it only in
 manual mode, after a permission prompt (COST-001).
@@ -194,8 +195,8 @@ before export. Data stored before plan 202612222048TW still has them.
 there, or full prompts and commands reach Loki.
 
 **The gate.** `governance_gate.sh` blocks the prompts of a design or build session
-started without the launcher: on the branch `governance/agent-purpose`, under plan A00,
-or with the design session's start phrase. Other sessions need no launcher. The gate
+started without the launcher: a prompt containing `/agent-builder design`, or any prompt
+on a `governance/agent-build-*` branch. Other sessions need no launcher. The gate
 guards against forgetting, not against you: it checks the marker
 `BUILD_TELEMETRY_RUN`, which the launcher sets, because hooks can't see `OTEL_*`.
 
@@ -206,6 +207,25 @@ first part ID (`A01` to `A05`) in it, else the subagent's type. Nothing else fro
 prompt leaves the hook. The dashboard joins these records to Claude Code's events on
 `agent_id`. Work outside subagents shows in the "Design and orchestration" panel,
 split by `build.session`.
+
+**Commits.** Every commit of a run carries a `Phase: <label>` trailer, next to
+`Governance:` and `Plan:`, so the report can count commits and changed lines by phase.
+
+**Files.** In a measured session, `.claude/hooks/build_files.sh` records each Read,
+Write and Edit in `output/build-telemetry/files.jsonl`: the time, the session and tool
+use IDs, the tool, and the path relative to the repo (`<outside>` for a path outside
+it). It records no content. The report joins these to Loki's `tool_result` events on
+`tool_use_id`, for the bytes each file returned.
+
+**The report.** `.venv/bin/python scripts/build_report.py <run>` writes
+`docs/records/builds/<run>.md`: cost and tokens by session and by phase, the 20 files
+with the most bytes read, the design milestones, your prompts and the permission prompts
+you answered, commits by phase, and tool failures. It reads Loki one hour at a time from
+the run's first launch, no further back than `retention_days`, and stops rather than
+report low figures if an hour reaches Loki's 5,000-event limit. It holds no prompt text,
+no session or agent IDs and no personal fields. The launcher runs it on every measured
+exit, so the last exit leaves the whole run; if it fails, the launcher prints the command
+to run it again. Commit the report with the final proposal.
 
 `cost_usd` is Claude Code's estimate, not your bill. It is fine for comparing phases and
 runs. The run totals also come from Loki's events, because Prometheus's counters reset

@@ -20,11 +20,11 @@ deploy it:
 | 1 | `docs/bootstrap-implementation/initial_install.md` | Git, Python 3.14, Google ADK, first commit | Done |
 | 2 | `docs/bootstrap-implementation/codequality.md` | Lint, type and test gates | Done |
 | 3 | `docs/bootstrap-implementation/project_governance.md` | Every control that doesn't depend on the agent's purpose | Done |
-| 4 | `docs/bootstrap-implementation/agent_governance.md` | Tools, sandboxed verification, intent approval, independent review and evals for your agent | **You run this** |
+| 4 | `docs/bootstrap-implementation/agent_governance.md`, built by the `/agent-builder` skill | Tools, sandboxed verification, intent approval, independent review and evals for your agent | **You run this** |
 | 5 | `docs/bootstrap-implementation/agent_deployment.md` | A container image and an agentic_infra manifest for your agent | **You run this** |
 
 First set up your clone. Then run the example agent, or design your own in four more
-steps: know what your agent is for, check the prerequisites, run file 4, then apply
+steps: know what your agent is for, check the prerequisites, build it with file 4, then apply
 what it proposes. Step 7 deploys it with file 5.
 
 ### 1. Set up your clone
@@ -84,9 +84,14 @@ own words:
 | Reviewer model | The model that independently reviews the agent's work |
 | Spending | Whether the run may make paid model calls to test the agent. The recommendation is no, and those checks are left for you to run later |
 
+It builds a minimum viable product: production ready, but only what the purpose needs.
+For each tool, output option or check, it asks whether the first version needs it. What
+you leave out goes in `docs/agent_feature_backlog.md`, to build later on a feature branch.
+
 At the end it shows all your answers together, so you can change any of them before it
 starts building. If you can't answer a choice, the run records it as an open question
-and skips the parts that depend on it. It never guesses.
+and skips the parts that depend on it. It never guesses. You can write your answers in a
+file first and pass it to the design session, which then asks only what's missing.
 
 ### 4. Check the prerequisites
 
@@ -102,68 +107,78 @@ The run still finishes without Docker, without the key, or in auto mode. Each ch
 can't run is recorded as `deferred`, and the final report lists them all as one batch
 of commands for you to run.
 
-### 5. Run the agent governance implementation
+### 5. Build the agent with `/agent-builder`
 
-The run takes two Claude Code sessions, with one step of yours in between.
+The `/agent-builder` skill (`.claude/skills/agent-builder/`) builds the agent to the
+requirements in `docs/bootstrap-implementation/agent_governance.md`. It takes two Claude
+Code sessions, with one step of yours in between.
 
 Start the telemetry stack first (`docker compose -f observability/compose.yaml up -d`),
-and start each session with the launcher instead of plain `claude`. It records where
-the run spends cost and time, for the Build telemetry dashboard. See [Telemetry from
-build sessions](observability/README.md#telemetry-from-build-sessions).
+and start each session with the launcher instead of plain `claude`. Every build is
+measured, and the session gate blocks one started without the launcher. When a session
+exits, the launcher writes the run's report to `docs/records/builds/<run>.md`. See
+[Telemetry from build sessions](observability/README.md#telemetry-from-build-sessions).
 
-**Design session.** At the repo root, run `scripts/build_session.sh design`, and say:
+**Design session.** At the repo root, run `scripts/build_session.sh design`, and type:
 
-> *"Run the design session in docs/bootstrap-implementation/agent_governance.md."*
+> `/agent-builder design`
 
-It asks the questions from step 3. Then it writes three documents on the branch
-`governance/agent-purpose`, and stops after each one for you:
+or `/agent-builder design notes.md`, with your answers in `notes.md`. It asks the
+questions from step 3, in rounds. It names the agent, creates the branch
+`governance/agent-build-<name>` and takes a plan ID, `<ID>`. Then it writes three
+documents, and stops after each one for you:
 
-1. **The agent's intent** (`docs/execution-plans/intent/A00-agent-purpose.md`). Set
+1. **The agent's intent** (`docs/execution-plans/intent/<ID>-agent-<name>.md`). Set
    `Status: accepted` and `Accepted by:` when you agree with it.
-2. **The spec** (`docs/execution-plans/spec/A00-agent-purpose.md`). It fixes the agent
-   tree, the tools and tiers, the checks, and the exact files each part may touch.
+2. **The spec** (`docs/execution-plans/spec/<ID>-agent-<name>.md`). It fixes the agent
+   tree, the tools and tiers, the checks, and the exact files each build step may touch.
    Accept it the same way.
-3. **Plan A00,** in plan mode. Approve it as Claude leaves plan mode.
+3. **The plan,** in plan mode. Approve it as Claude leaves plan mode.
 
-It ends with a small first proposal in `proposals/A00/` (the profile, `tools.yaml` and
-the allowlists), all in one commit.
+It ends with a small first proposal in `proposals/<ID>/` (the profile, `tools.yaml` and
+the allowlists), committed with the documents and any backlog rows.
 
 **Apply the first proposal.** Review it, then run:
 
 ```bash
-cp -R proposals/A00/. . && rm -rf proposals/A00
-git add -A && git commit -m "Apply proposal A00: profile, tools and allowlists" \
+cp -R proposals/<ID>/. . && rm -rf proposals/<ID>
+git add -A && git commit -m "Apply proposal <ID>: profile, tools and allowlists" \
   -m "Governance: $(git rev-parse HEAD:governance)
-Plan: A00"
+Plan: <ID>"
 ```
 
 **Build session.** Start a new session with `scripts/build_session.sh build`, which
-continues the design session's run, and say:
+continues the design session's run, and type:
 
-> *"Build plan A00."*
+> `/agent-builder build`
 
-It first checks that the guardrails hold inside subagents. Approve the one permission
-prompt it raises: the command only prints help text. Then it builds each part, A01 to
-A05, in its own fresh subagent, and checks each part before starting the next. It
-asks you something only when a part needs a file, a tier change or a paid call that
-the spec didn't cover. It never commits on `main` and never pushes. It ends with a
-report of what passed, what was deferred and what you need to do.
+It first checks that the design is complete and applied, and that the guardrails hold.
+Then it builds the agent in steps, each in its own fresh subagent: a skeleton, the
+verification sandbox, one slice per tool, the evals, then the quality and security
+records. It checks each step before starting the next. It asks you something only when
+a step needs a file, a tier change or a paid call that the spec didn't cover. It never
+commits on `main` and never pushes. It ends with a report of what passed, what was
+deferred and what you need to do. **Then exit the session,** so the launcher writes the
+run's report. Start any later session on the branch with the run label `<run>-post`, as
+the report says, so that work isn't counted as the build.
 
 ### 6. Apply the final proposal
 
-Do these yourself, on the `governance/agent-purpose` branch. The full list is in
-"After the run" in `docs/bootstrap-implementation/agent_governance.md`.
+Do these yourself, on the `governance/agent-build-<name>` branch. The full list is in
+"After the run" in `.claude/skills/agent-builder/SKILL.md`.
 
-1. **Review** `proposals/A00/` and `docs/records/governance_activation.md`.
-2. **Check and apply** the proposal, then commit it:
+1. **Review** `proposals/<ID>/` and `docs/records/governance_activation.md`.
+2. **Check and apply** the proposal, then commit it with the build report:
 
    ```bash
-   .venv/bin/python scripts/check_activation.py proposals/A00/governance/rules.yaml
-   cp -R proposals/A00/. . && rm -rf proposals/A00
-   git add -A && git commit -m "Apply proposal A00" \
+   .venv/bin/python scripts/check_activation.py proposals/<ID>/governance/rules.yaml
+   cp -R proposals/<ID>/. . && rm -rf proposals/<ID>
+   git add -A && git commit -m "Apply proposal <ID>" \
      -m "Governance: $(git rev-parse HEAD:governance)
-   Plan: A00"
+   Plan: <ID>"
    ```
+
+   `git add -A` takes in `docs/records/builds/<run>.md`.
 
 3. **Decide on eval spending.** The evals workflow makes paid model calls nightly
    and on matching pull requests. Add `ANTHROPIC_API_KEY` as a repo secret only if
@@ -360,7 +375,8 @@ that plan's `scope_paths`. The product agent fails closed the same way at startu
 
 **Protected paths.** Agents can't edit `governance/`,
 `docs/bootstrap-implementation/project_governance.md`, `docs/bootstrap-implementation/agent_governance.md`,
-`docs/bootstrap-implementation/agent_deployment.md`, `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`, `.github/`,
+`docs/bootstrap-implementation/agent_deployment.md`, `.claude/settings.json`, `.claude/settings.local.json`, `.claude/hooks/`,
+`.claude/skills/agent-builder/`, `.github/`,
 `.githooks/`, the instruction files (`AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md` and
 `app/CLAUDE.md`), or the check config (`ruff.toml`, `pytest.ini` and `mypy.ini`).
 

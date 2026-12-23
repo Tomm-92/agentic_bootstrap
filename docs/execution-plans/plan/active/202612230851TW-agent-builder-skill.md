@@ -123,7 +123,7 @@ comment changes, so the apply changes the governance hash (GOV-006).
       No session ID, `user_email` or prompt may appear in the output.
 - [x] **The launcher change, and the `test_build_session.py` cases.** Stub `sleep` and
       `.venv/bin/python` on the path. Edit the launcher with the Edit tool (risk 2).
-- [ ] **References:** the `rules.yaml`, `project_governance.md` and
+- [x] **References:** the `rules.yaml`, `project_governance.md` and
       `agent_deployment.md` proposals, then `README.md` and `observability/README.md`.
 - [ ] **Run the governance tests against the proposal,** with
       `HOOKS_DIR=proposals/202612230851TW/.claude/hooks`,
