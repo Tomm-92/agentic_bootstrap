@@ -1,7 +1,7 @@
 # Spec 202612230851TW: agent-builder-skill
 
 Intent: [202612230851TW-agent-builder-skill](../intent/202612230851TW-agent-builder-skill.md)
-Status: accepted 
+Status: accepted
 Accepted by: Thomas Wilkinson, 2026-12-23
 
 ## Requirements
