@@ -11,7 +11,7 @@ pattern='^(feature|governance|fix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$'
 protected=(governance docs/bootstrap-implementation/project_governance.md
   docs/bootstrap-implementation/agent_governance.md docs/bootstrap-implementation/agent_deployment.md
   .claude/settings.json
-  .claude/settings.local.json .claude/hooks .github .githooks AGENTS.md CLAUDE.md
+  .claude/settings.local.json .claude/hooks .claude/skills/agent-builder .github .githooks AGENTS.md CLAUDE.md
   app/AGENTS.md app/CLAUDE.md ruff.toml pytest.ini mypy.ini)
 problems=0
 fail() {

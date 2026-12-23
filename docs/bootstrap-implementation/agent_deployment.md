@@ -3,7 +3,8 @@
 These instructions package the product agent for
 [agentic_infra](https://github.com/TMarshFSR/agentic_infra), which runs agents on ECS Fargate
 in each client's AWS account. They follow
-`docs/bootstrap-implementation/agent_governance.md`, which built the agent and its controls.
+the `/agent-builder` build, which built the agent and its controls to
+`docs/bootstrap-implementation/agent_governance.md`.
 The run produces two things:
 
 1. **A container image** of the agent, for agentic_infra's `agent-service` module.
@@ -17,7 +18,8 @@ It never pushes an image or this repo.
 
 The user does these before the run, because the coding agent must not:
 
-- [ ] `agent_governance.md` and its "After the run" are done, so the agent works locally.
+- [ ] The `/agent-builder` build and its "After the run" are done, so the agent works
+      locally.
 - [ ] Docker with `buildx` is reachable from the user's terminal. The session sandbox
       blocks Docker, and the run never asks to loosen it: the Docker socket gives host
       access.
