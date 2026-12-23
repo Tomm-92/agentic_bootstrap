@@ -30,7 +30,7 @@ takes `ApprovedIntent`, `{request, work_item}`, and the reviewer takes `{work_it
 | Planner to executor | `ApprovedIntent` only | The user approves the whole request in `approve_intent`'s confirmation. `analyst_agent`'s `before_agent_callback` refuses any other request or work item (SPEC-001). It never gets the conversation. |
 | CSV content | Column names and cell values, from `input/` | Untrusted input inside the executor: it can carry prompt injection past the planner. The analyst is told to treat it as data. |
 | Model output | Tool calls and text | Untrusted. Every tool call passes the before-tool policy before it runs. |
-| Produced output | Files under `<output_root>/<work item>/` | Written only inside the work item's folder (FS-001). Phase A02 verifies it in a sandbox. |
+| Produced output | Files under `<output_root>/<work item>/` | Written only inside the work item's folder (FS-001). `scripts/verify.sh` scans it in a container with no network, credentials or host variables (SBX-001). The reviewer is refused until the gate opens (VER-001). |
 
 ## Where each runtime rule is enforced
 
@@ -40,16 +40,16 @@ takes `ApprovedIntent`, `{request, work_item}`, and the reviewer takes `{work_it
 | GOV-003 | `tests/governance/test_rules.py` | Commit |
 | GOV-005 | `GovernancePlugin.__init__`, `before_run_callback`, `on_event_callback`; in the image, the hash sealed into `governance.sha` at build time | Built |
 | EVID-001 | `DatabaseSessionService` in `scripts/local_session.py`, in Postgres in `app/server.py` when deployed, and `adk web`'s `SqliteSessionService` at `app/.adk/session.db`; compaction off through `app` | Built |
-| SEC-002 | Gitleaks in CI; phase A02 adds `verify.sh` | CI |
-| DATA-001 | `tests/governance/test_observability.py`, ORR sign-off (S09); phase A02 adds the sandbox | Commit, review |
+| SEC-002 | Gitleaks in CI, and the `secrets` stage of `scripts/verify.sh` | CI, built |
+| DATA-001 | `tests/governance/test_observability.py`, ORR sign-off (S09); `scripts/verify.sh` gives the sandbox no TTY, and nothing calls `docker exec` | Commit, review, built |
 | DEP-001 | Owner review, CI audit; no runtime check, because the agent has no package ecosystems | CI |
 | COST-001 | `before_model_callback` and `after_model_callback` | Built |
 | MODEL-001 | `tests/unittests/test_governance_plugin.py`; phase A04 adds evals | Commit |
 | TOOL-001 | `GovernancePlugin.before_tool_callback` | Built |
 | SPEC-001 | `approve_intent`'s confirmation, and `refuse_unapproved` in `app/agent.py` | Built |
 | FS-001 | `GovernancePlugin.before_tool_callback` | Built |
-| SBX-001 | Phase A02 | Planned |
-| VER-001 | Phases A02 and A03 | Planned |
+| SBX-001 | The container flags in `scripts/verify.sh`, and `run_verify` in `app/agent.py`, its only caller | Built |
+| VER-001 | The gate from `scripts/sandbox/run_stages.py`; `run_verify`'s confirmation of high findings, and `refuse_unverified`, in `app/agent.py` | Built |
 | REV-001 | `tests/unittests/test_adk_conventions.py`; `ai-review.yml` applies it to pull requests | Commit |
 | OBS-001 | `tests/unittests/test_telemetry.py` | Commit |
 | QUAL-001 | Quality score test (S09) | Stage 9 |
@@ -70,7 +70,7 @@ On errors, a span also carries `failure.source`:
 | `harness` | The model's response has no token count |
 | `tool` | `on_tool_error_callback` runs |
 | `policy` | A tool is denied, or a session is over budget |
-| `sandbox` | Phase A02's sandbox fails |
+| `sandbox` | `run_verify` gets no gate, because `scripts/verify.sh` failed or left no readable summary |
 
 Phase A04 adds `intent.sha`, `work_item` and `verify.gate` once the intent-first workflow
 exists.

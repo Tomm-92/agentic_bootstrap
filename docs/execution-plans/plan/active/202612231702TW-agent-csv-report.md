@@ -81,7 +81,7 @@ and updates its own ledger rows.
     `approve_intent`'s confirmation, which shows the whole request.
   - No dice/prime name is left in `app/`, `README.md`, `scripts/` or `tests/unittests/`.
   - DEP-001's runtime rows are `deferred` with their reason.
-- [ ] **`A02`** (18 to 29)
+- [x] **`A02`** (18 to 29)
   - The free tests in 27 pass, each stage on a request with only its required fields.
   - `deferred`: the sandbox integration tests (28).
 - [ ] **`slice-profile_csv`** (30, 31)
@@ -201,6 +201,19 @@ Each step adds the verifier's output here.
 9. `skeleton`: `README.md` and the tree in `ARCHITECTURE.md` describe the finished agent,
    because no later step may edit the README and the slices can't edit either. The analyst
    and reviewer have no tools until `A02` and the slices add them.
+10. `A02`: the base image is pinned by the digest Docker Hub gave for `python:3.14.10-slim`
+    on 2026-12-23, so risk 6 didn't happen. The image's tag is a hash of its sources, so a
+    changed stage rebuilds it.
+11. `A02`: `secrets.py` also passes `--ignore-gitleaks-allow`. Without it, a
+    `gitleaks:allow` comment in the report hides its secret (checked with gitleaks 8.30.1).
+12. `A02`: `columns` in `stats.json` is the number of columns in the file, so a report can
+    state it. A `top_values` entry is `{value, count}`.
+13. `A02`: an ungrounded number's finding gives its position on the line, not the number,
+    because the number can be part of a secret or of personal data.
+14. `A02`: a plain decimal, such as `2.91666666666`, isn't a phone or card number. Grounding
+    checks it. A heading number needs a dot or bracket, so `## 500 rows` is checked. An
+    unlabelled timestamp, such as `2024-01-15 10:30`, counts as a phone number by the spec's
+    definition, and asks the user to acknowledge it.
 
 ## Owner actions
 

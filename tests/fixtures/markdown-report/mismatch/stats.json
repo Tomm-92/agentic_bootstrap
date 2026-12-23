@@ -1,0 +1,48 @@
+{
+  "rows": 6,
+  "columns": 3,
+  "profile": [
+    {
+      "name": "region",
+      "type": "text",
+      "count": 6,
+      "missing": 0,
+      "top_values": [
+        {"value": "North", "count": 3},
+        {"value": "South", "count": 2},
+        {"value": "East", "count": 1}
+      ]
+    },
+    {
+      "name": "units",
+      "type": "numeric",
+      "count": 5,
+      "missing": 1,
+      "mean": 11.0,
+      "median": 12.0,
+      "min": 7.0,
+      "max": 15.0,
+      "top_values": [
+        {"value": "12", "count": 2},
+        {"value": "7", "count": 1},
+        {"value": "9", "count": 1},
+        {"value": "15", "count": 1}
+      ]
+    },
+    {
+      "name": "price",
+      "type": "numeric",
+      "count": 6,
+      "missing": 0,
+      "mean": 2.9166666666666665,
+      "median": 2.75,
+      "min": 2.5,
+      "max": 4.0,
+      "top_values": [
+        {"value": "2.5", "count": 3},
+        {"value": "3.0", "count": 2},
+        {"value": "4.0", "count": 1}
+      ]
+    }
+  ]
+}

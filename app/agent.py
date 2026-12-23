@@ -1,14 +1,20 @@
 import hashlib
 import json
+import subprocess
+import textwrap
 from pathlib import Path
 from typing import Any, Literal, get_args
 
+import yaml
 from google.adk.agents import Agent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.apps.app import App
 from google.adk.models.anthropic_llm import AnthropicLlm
+from google.adk.sessions.state import State
+from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
+from opentelemetry import trace
 from pydantic import BaseModel, Field, ValidationError
 
 from .governance import GovernancePlugin, governed_tool
@@ -16,6 +22,8 @@ from .governance import GovernancePlugin, governed_tool
 REPO = Path(__file__).parent.parent
 MODEL_ID = 'claude-haiku-5-5'
 REVIEWER_MODEL_ID = 'claude-sonnet-5-5'
+_thresholds = yaml.safe_load((REPO / 'governance/thresholds.yaml').read_text())
+MAX_VERIFY_RUNS: int = 1 + _thresholds['max_fix_iterations']
 
 # Building the plugin at import makes the agent fail closed.
 plugin = GovernancePlugin(REPO)
@@ -119,6 +127,75 @@ def approve_intent(
   return {'status': 'success', 'work_item': intent.work_item}
 
 
+def run_verify(tool_context: ToolContext) -> dict[str, Any]:
+  """Verifies the work item in the sandbox, and returns the gate.
+
+  After the gate `acknowledge`, call it again with no change to the report: the user is asked
+  to accept the high findings, and the sandbox doesn't run again.
+
+  Returns:
+    A dict with a `status` key, and the `gate`, the `counts` by severity, the `report_path`
+    and the `findings`, or an `error` key.
+  """
+  state = tool_context.state
+  verify = plugin.output_root / state['work_item'] / 'verify'
+  if pending := state.get('pending_high'):
+    # The tool's confirmation comes first, so the user has accepted these findings.
+    state['acknowledged'] = True
+    state['pending_high'] = []
+    return _verified(state, pending) | {'acknowledged': True}
+  runs = state.get('verify_runs', 0)
+  if runs == MAX_VERIFY_RUNS:
+    return {'status': 'error', 'error': f'Stop: all {runs} verify runs are used. Report why.'}
+  state['verify_runs'] = runs + 1
+  state['verify_gate'] = None
+  state['acknowledged'] = False
+  try:
+    # A failed run must not return the last run's gate.
+    (verify / 'verify_summary.json').unlink(missing_ok=True)
+    subprocess.run(  # noqa: S603 - a fixed script, on the approved work item
+      [REPO / 'scripts/verify.sh', verify.parent, verify.parent / 'intent.json'],
+      capture_output=True,
+      check=True,
+    )
+    summary = json.loads((verify / 'verify_summary.json').read_text())
+  except subprocess.CalledProcessError, OSError, ValueError:
+    trace.get_current_span().set_attribute('failure.source', 'sandbox')
+    error = 'The sandbox failed, so there is no gate. Running scripts/verify.sh shows why.'
+    return {'status': 'error', 'error': error}
+  findings = [finding for stage in summary['stages'].values() for finding in stage]
+  state['verify_gate'] = summary['gate']
+  state['verify_counts'] = summary['counts_by_severity']
+  if summary['gate'] == 'acknowledge':
+    state['pending_high'] = [f for f in findings if f['severity'] == 'high']
+  return _verified(state, findings)
+
+
+def _verified(state: State, findings: list[dict[str, Any]]) -> dict[str, Any]:
+  return {
+    'status': 'success',
+    'gate': state['verify_gate'],
+    'counts': state['verify_counts'],
+    'report_path': f'{plugin.output_root.name}/{state["work_item"]}/verify/verify.sarif',
+    'findings': findings,
+  }
+
+
+def _bullets(findings: list[dict[str, Any]]) -> str:
+  return '\n'.join(f'- {f["file"]}, line {f["line"]}: {f["message"]}' for f in findings)
+
+
+def show_high_findings(
+  tool: BaseTool, args: dict[str, Any], tool_context: ToolContext, tool_response: dict[str, Any]
+) -> None:
+  """VER-001: the confirmation lists the high findings the user is accepting."""
+  del args, tool_response  # Required by ADK's callback signature.
+  waiting = tool_context.actions.requested_tool_confirmations
+  if tool.name == 'run_verify' and tool_context.function_call_id in waiting:
+    findings = _bullets(tool_context.state['pending_high'])
+    tool_context.request_confirmation(hint=f'Accept these high findings?\n{findings}')
+
+
 def refuse_unapproved(callback_context: CallbackContext) -> types.Content | None:
   """SPEC-001: the executor runs only on the approved request and work item."""
   # A resumed executor has lost its input event, so this reads the planner's call. One turn
@@ -140,6 +217,51 @@ def refuse_unapproved(callback_context: CallbackContext) -> types.Content | None
   return None
 
 
+def refuse_unverified(callback_context: CallbackContext) -> types.Content | None:
+  """VER-001: the reviewer runs only on a report that passed the gate."""
+  state = callback_context.state
+  gate = state.get('verify_gate')
+  if gate == 'pass' or (gate == 'acknowledge' and state['acknowledged']):
+    return None
+  finding = f'VER-001: refused, the report has not passed verification (gate: {gate}).'
+  refusal = Review(verdict='reject', findings=[finding]).model_dump_json()
+  return types.Content(role='model', parts=[types.Part(text=refusal)])
+
+
+def write_run_record(callback_context: CallbackContext) -> None:
+  """EVID-001: records the work item once it is reviewed."""
+  state = callback_context.state
+  folder = plugin.output_root / state['work_item']
+  summary = json.loads((folder / 'verify/verify_summary.json').read_text())
+  findings = [finding for stage in summary['stages'].values() for finding in stage]
+  # ADK stores no output for an empty reply.
+  review = state.get('review') or {'verdict': 'reject', 'findings': ['The reviewer gave none.']}
+  review_findings = '\n'.join(f'- {finding}' for finding in review['findings'])
+  risks = [_bullets(findings), review_findings if review['verdict'] == 'reject' else '']
+  counts = ', '.join(f'{n} {severity}' for severity, n in summary['counts_by_severity'].items())
+  accepted = _bullets([f for f in findings if f['severity'] == 'high'])
+  sections = {
+    'Approved intent': f"""- `intent_sha`: `{state['intent_sha']}`
+- Governance hash: `{plugin.sha}`
+
+```json
+{json.dumps(state['approved_intent'], indent=2)}
+```""",
+    # Quoted, because the executor's text can carry headings, or text from the CSV.
+    'Assumptions and decisions': textwrap.indent(
+      state.get('analyst_reply', ''), '> ', lambda _: True
+    ),
+    'Verification': f"""- Gate: `{summary['gate']}`
+- Findings: {counts}
+- Report: [verify.sarif](verify/verify.sarif)""",
+    'Review': f'Verdict: `{review["verdict"]}`\n\n{review_findings}',
+    'Acknowledgements': f'The user accepted:\n\n{accepted}' if state['acknowledged'] else '',
+    'Remaining risks': '\n'.join(filter(None, risks)),
+  }
+  body = '\n\n'.join(f'## {title}\n\n{text or "None."}' for title, text in sections.items())
+  (folder / 'RUN_RECORD.md').write_text(f'# Run record: {state["work_item"]}\n\n{body}\n')
+
+
 # Each sub-agent is called as a tool and sees only its validated input (SPEC-001): no
 # conversation history, and no transfer to any other agent.
 analyst_agent = Agent(
@@ -154,6 +276,12 @@ analyst_agent = Agent(
     and question, and keep to 200 lines.
     Quote numbers only as the computed statistics give them. Never work out new ones, such as
     percentages or differences.
+    Once the report is written, call run_verify, and act on the gate it returns:
+    - block: fix the findings, write the report again, and call run_verify again.
+    - acknowledge: call run_verify again, so that the user can accept the high findings. If they
+      reject them, stop.
+    - an error: call run_verify again, unless it tells you to stop.
+    Never claim a report is verified when it isn't.
     Finish by stating the assumptions and decisions you made.
   """,
   mode='single_turn',
@@ -163,6 +291,13 @@ analyst_agent = Agent(
   disallow_transfer_to_parent=True,
   disallow_transfer_to_peers=True,
   before_agent_callback=refuse_unapproved,
+  after_tool_callback=show_high_findings,
+  tools=[
+    # Only accepting high findings needs the user, not verifying.
+    governed_tool(
+      REPO, run_verify, lambda tool_context: bool(tool_context.state.get('pending_high'))
+    )
+  ],
 )
 
 reviewer_agent = Agent(
@@ -183,6 +318,8 @@ reviewer_agent = Agent(
   include_contents='none',
   disallow_transfer_to_parent=True,
   disallow_transfer_to_peers=True,
+  before_agent_callback=refuse_unverified,
+  after_agent_callback=write_run_record,
 )
 
 root_agent = Agent(
