@@ -183,10 +183,13 @@ def _allowed_models():
 
 
 def test_every_configured_model_is_allowlisted():
-  assert agent.MODEL_ID in _allowed_models()
-  model = agent.root_agent.model
-  assert isinstance(model, AnthropicLlm)
-  assert model.model == agent.MODEL_ID
+  for model, model_id in (
+    (agent.root_agent.model, agent.MODEL_ID),
+    (agent.reviewer_agent.model, agent.REVIEWER_MODEL_ID),
+  ):
+    assert model_id in _allowed_models()
+    assert isinstance(model, AnthropicLlm)
+    assert model.model == model_id
 
 
 def test_agent_loads_the_way_the_runner_loads_it():

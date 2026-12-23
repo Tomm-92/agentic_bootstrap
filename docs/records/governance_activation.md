@@ -34,8 +34,8 @@ rewritten to start with `Confirmed`.
 | DATA-001 | test that collector exporters match the allowlist (S08) | S08 | tests/governance/test_observability.py::test_collector_exporters_match_the_allowlist | pass | none |
 | DATA-001 | sandbox containers run without a TTY or exec access (A02) | A02 | phase A02 builds this | pending | none |
 | DATA-001 | ORR data-handling sign-off (S09) | S09 | docs/records/security.md | deferred | Sign off docs/records/security.md, After the run step 7 in docs/bootstrap-implementation/agent_governance.md |
-| DEP-001 | allowlist and registry existence check (A01) | A01 | phase A01 builds this | pending | none |
-| DEP-001 | confirmation on non-allowlisted dependencies (A01) | A01 | phase A01 builds this | pending | none |
+| DEP-001 | allowlist and registry existence check (A01) | A01 | package_ecosystems is empty, so there is no add_dependency tool | deferred | none |
+| DEP-001 | confirmation on non-allowlisted dependencies (A01) | A01 | package_ecosystems is empty, so there is no add_dependency tool | deferred | none |
 | DEP-001 | vulnerability audit and osv-scanner (S05, A02) | S05, A02 | .github/workflows/governance.yml, actionlint; pip-audit and osv-scanner found nothing locally; A02 adds output scanning | pass | Confirmed by the owner, 2026-11-11 |
 | COST-001 | Claude Code permission ask on paid-model commands (S04) | S04 | tests/governance/test_settings.py::test_paid_model_runs_ask_first proves the config only; a session under it must show the prompt | pass | Confirmed by the owner, 2026-11-16: in a session under governance b233b58, `.venv/bin/pytest -q -m integration` and `.venv/bin/python -m scripts.local_session --real hi` both prompted and were declined, and `.venv/bin/python -m scripts.local_session hi` ran without a prompt and returned the scripted reply |
 | COST-001 | unit-test fixture refuses network connections | codequality | tests/unittests/conftest.py::no_network; plan 0010 probe: a raw socket and an anthropic client call were both refused | pass | none |
@@ -43,12 +43,12 @@ rewritten to start with `Confirmed`.
 | MODEL-001 | test that configured model IDs are allowlisted (S06) | S06 | tests/unittests/test_governance_plugin.py::test_every_configured_model_is_allowlisted | pass | none |
 | MODEL-001 | eval pass-rate gate on model change (A04) | A04 | phase A04 builds this | pending | none |
 | TOOL-001 | before-tool policy default-deny (S07) | S07 | tests/unittests/test_tool_policy.py::test_unlisted_tool_on_the_agent_is_denied, tests/unittests/test_tool_policy.py::test_deny_tier_tool_is_denied, tests/unittests/test_tool_policy.py::test_non_allowlisted_target_is_denied, tests/unittests/test_tool_policy.py::test_confirm_tool_not_built_with_governed_tool_is_denied | pass | none |
-| SPEC-001 | confirmation on approve_intent (A03) | A03 | phase A03 builds this | pending | none |
-| SPEC-001 | executor input schema accepts only ApprovedIntent (A03) | A03 | phase A03 builds this | pending | none |
+| SPEC-001 | confirmation on approve_intent (A03) | A03 | tests/unittests/test_agent.py::test_approval_shows_the_whole_request_and_opens_the_work_item, tests/unittests/test_agent.py::test_a_rejected_request_opens_nothing, tests/unittests/test_agent.py::test_no_executor_runs_before_approval | pass | none |
+| SPEC-001 | executor input schema accepts only ApprovedIntent (A03) | A03 | tests/unittests/test_agent.py::test_the_executor_sees_only_the_approved_intent, tests/unittests/test_agent.py::test_an_executor_call_that_differs_from_the_approved_one_is_refused | pass | none |
 | FS-001 | before-tool path check (S07) | S07 | tests/unittests/test_tool_policy.py::test_path_escape_is_denied, tests/unittests/test_tool_policy.py::test_symlink_escape_is_denied, tests/unittests/test_tool_policy.py::test_work_item_that_escapes_the_output_root_is_denied | pass | none |
 | SBX-001 | verification sandbox container (A02) | A02 | phase A02 builds this | pending | none |
 | VER-001 | verify gate blocks delivery (A02, A03) | A02, A03 | phase A02, A03 builds this | pending | none |
 | VER-001 | user acknowledges high findings (A03) | A03 | phase A03 builds this | pending | none |
-| REV-001 | test that reviewer and executor model IDs differ (A03) | A03 | phase A03 builds this | pending | none |
+| REV-001 | test that reviewer and executor model IDs differ (A03) | A03 | tests/unittests/test_adk_conventions.py::test_the_reviewer_runs_on_a_different_model_from_the_executor, tests/unittests/test_adk_conventions.py::test_another_model_or_an_unlisted_reviewer_fails | pass | none |
 | OBS-001 | in-memory span exporter test (S08) | S08 | tests/unittests/test_telemetry.py::test_session_emits_every_invariant_attribute; a --fake session showed as a complete trace in Tempo with every attribute | pass | none |
 | QUAL-001 | test that every score above 1 links to an existing file or test (S09) | S09 | tests/governance/test_quality_score.py::test_every_score_above_one_has_existing_evidence | pass | none |

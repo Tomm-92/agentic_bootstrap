@@ -5,9 +5,10 @@ this repo, so it gets the same governance, transparency, observability and code
 quality controls from its first commit. The goal is consistent development and
 reliable, production-ready outcomes, whoever or whatever writes the code.
 
-`app/` holds an example Google ADK multi-agent tree, adapted from ADK's
-`hello_world_ma` sample: a root agent that rolls dice and checks primes through two
-sub-agents, each seeing only its typed input. Each project replaces it with its real one.
+`app/` holds an example Google ADK multi-agent tree that turns a CSV file into a short,
+verified Markdown report: a planner agrees the request with you, an analyst writes and
+verifies the report, and a reviewer on a different model checks it. Each sub-agent sees
+only its typed input. Each project replaces the tree with its real one.
 
 ## Getting started
 
@@ -43,20 +44,25 @@ the hooks or deny rules.
 
 ### 2. Run the example or design your own agent
 
-**Run the example.** `app/` already holds a working agent. To send it one session
-through the governance layer, run:
+**Run the example.** `app/` already holds an agent. To send it one session through the
+governance layer, run:
 
 ```bash
-.venv/bin/python -m scripts.local_session "Roll a 6-sided die and check if it's prime."
+.venv/bin/python -m scripts.local_session "Report on sample.csv"
 ```
 
-It prints the session ID, then the roll from `roll_agent`, the primes from
-`prime_agent` and the root agent's summary. The session is written to
+It prints the session ID, then the confirmation it is waiting for: `approve_intent`, with
+the whole request you would be approving. It stops there. The session is written to
 `.sessions/sessions.db`. By default it uses a scripted model, `ScriptedLlm` in
-`scripts/local_session.py`. That model spends nothing and ignores your prompt: it
-always rolls a 6-sided die. Add `--real` to call the paid model instead, which follows
-your prompt (COST-001). That needs `ANTHROPIC_API_KEY` set and a manual-mode
-session. `branch_guard.sh` refuses it in auto mode, and manual mode asks you first.
+`scripts/local_session.py`. That model spends nothing and ignores your prompt: it always
+proposes a report on `sample.csv`, and reads no file. Add `--real` to call the paid model
+instead, which follows your prompt (COST-001). That needs `ANTHROPIC_API_KEY` set and a
+manual-mode session. `branch_guard.sh` refuses it in auto mode, and manual mode asks you
+first.
+
+The agent reads CSV files only from `input/`, which git ignores. Put yours there, and keep
+files with secrets or personal data out of it: their contents can reach the model provider,
+the session log and the traces.
 
 **Design your own agent.** Steps 3 to 6 replace the example with your own agent.
 

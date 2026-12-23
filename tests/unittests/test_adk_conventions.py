@@ -3,7 +3,10 @@
 import inspect
 from pathlib import Path
 
+import pytest
+import yaml
 from google.adk.cli.utils.agent_loader import AgentLoader
+from google.adk.models.anthropic_llm import AnthropicLlm
 from google.adk.tools.tool_context import ToolContext
 
 from app import agent
@@ -27,10 +30,33 @@ def test_agent_folders_are_laid_out_for_adk_web():
     assert 'from . import agent' in (PROJECT / name / '__init__.py').read_text()
 
 
-def test_only_the_root_sets_a_model():
+def _check_models():
+  allowed = yaml.safe_load((PROJECT / 'governance/allowlists/models.yaml').read_text())['models']
   # Non-LLM agents have no model field.
-  models = [a.name for a in _all_agents() if getattr(a, 'model', None)]
-  assert models == [agent.root_agent.name]
+  models = {a.name: a.model for a in _all_agents() if getattr(a, 'model', None)}
+  assert set(models) == {'root_agent', 'reviewer_agent'}
+  assert models['reviewer_agent'].model in {m['id'] for m in allowed if 'reviewer' in m['use']}
+
+
+def test_only_the_root_and_reviewer_set_a_model():
+  _check_models()
+
+
+@pytest.mark.parametrize(
+  ('name', 'model'),
+  [('analyst_agent', agent.REVIEWER_MODEL_ID), ('reviewer_agent', agent.MODEL_ID)],
+)
+def test_another_model_or_an_unlisted_reviewer_fails(monkeypatch, name, model):
+  monkeypatch.setattr(agent.root_agent.find_agent(name), 'model', AnthropicLlm(model=model))
+  with pytest.raises(AssertionError):
+    _check_models()
+
+
+def test_the_reviewer_runs_on_a_different_model_from_the_executor():
+  # REV-001. The executor inherits the root's model.
+  executor, reviewer = agent.analyst_agent.canonical_model, agent.reviewer_agent.canonical_model
+  assert executor.model == agent.MODEL_ID
+  assert reviewer.model != executor.model
 
 
 def test_every_agent_has_a_description():
@@ -48,7 +74,9 @@ def test_sub_agents_hold_the_trust_boundary():
 
 
 def test_tool_schemas_are_complete():
-  tools = {t for a in _all_agents() for t in a.tools if inspect.isfunction(t)}
+  # A governed tool wraps its function.
+  tools = {getattr(t, 'func', t) for a in _all_agents() for t in a.tools}
+  tools = {t for t in tools if inspect.isfunction(t)}
   for tool in tools:
     # eval_str resolves string annotations from `from __future__ import annotations`.
     sig = inspect.signature(tool, eval_str=True)

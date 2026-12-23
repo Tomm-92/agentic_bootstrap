@@ -64,3 +64,9 @@ def test_profile_is_complete():
   assert agent['path']
   assert agent['framework']
   assert agent['output_root']
+  for key in ('purpose', 'output', 'intent_artifact'):
+    assert isinstance(agent[key], str), key
+    assert agent[key].strip(), key
+  for key in ('tools', 'verification', 'package_ecosystems', 'external_targets'):
+    assert isinstance(agent[key], list), key
+  assert agent['tools']

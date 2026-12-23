@@ -4,19 +4,31 @@
 
 ```text
 App 'app' (app/agent.py), with GovernancePlugin attached
-└── root_agent (AnthropicLlm, claude-haiku-5-5)
-    └── get_project_status (free tier)
+└── root_agent: the planner (claude-haiku-5-5)
+    ├── propose_intent (free)
+    ├── approve_intent (confirm)
+    │
+    ╞══ trust boundary: only ApprovedIntent crosses it ══
+    ├── analyst_agent: the executor (inherits claude-haiku-5-5)
+    │   ├── profile_csv (free)
+    │   ├── write_report (confirm)
+    │   └── run_verify (confirm, only to acknowledge high findings)
+    │
+    └── reviewer_agent: the reviewer (claude-sonnet-5-5)
+        └── read_report (free)
 ```
 
-This is a placeholder. Phase A03 of `docs/bootstrap-implementation/agent_governance.md` replaces
-it.
+The planner is the only agent that sees the conversation. Each sub-agent is a `single_turn`
+agent, called as a tool, that sees only its validated input and can't transfer. The analyst
+takes `ApprovedIntent`, `{request, work_item}`, and the reviewer takes `{work_item}`.
 
 ## Trust boundaries
 
 | Boundary | What crosses it | How it's treated |
 | --- | --- | --- |
 | User input | Prompts | Data. It reaches the model, never a tool directly. Tools are limited by the before-tool policy. |
-| Retrieved content | Tool results | Data, and can carry prompt injection. Phase A03 keeps it from the agent that acts. |
+| Planner to executor | `ApprovedIntent` only | The user approves the whole request in `approve_intent`'s confirmation. `analyst_agent`'s `before_agent_callback` refuses any other request or work item (SPEC-001). It never gets the conversation. |
+| CSV content | Column names and cell values, from `input/` | Untrusted input inside the executor: it can carry prompt injection past the planner. The analyst is told to treat it as data. |
 | Model output | Tool calls and text | Untrusted. Every tool call passes the before-tool policy before it runs. |
 | Produced output | Files under `<output_root>/<work item>/` | Written only inside the work item's folder (FS-001). Phase A02 verifies it in a sandbox. |
 
@@ -30,15 +42,15 @@ it.
 | EVID-001 | `DatabaseSessionService` in `scripts/local_session.py`, in Postgres in `app/server.py` when deployed, and `adk web`'s `SqliteSessionService` at `app/.adk/session.db`; compaction off through `app` | Built |
 | SEC-002 | Gitleaks in CI; phase A02 adds `verify.sh` | CI |
 | DATA-001 | `tests/governance/test_observability.py`, ORR sign-off (S09); phase A02 adds the sandbox | Commit, review |
-| DEP-001 | Owner review, CI audit; phase A01 adds the runtime check | CI |
+| DEP-001 | Owner review, CI audit; no runtime check, because the agent has no package ecosystems | CI |
 | COST-001 | `before_model_callback` and `after_model_callback` | Built |
 | MODEL-001 | `tests/unittests/test_governance_plugin.py`; phase A04 adds evals | Commit |
 | TOOL-001 | `GovernancePlugin.before_tool_callback` | Built |
-| SPEC-001 | Phase A03 | Planned |
+| SPEC-001 | `approve_intent`'s confirmation, and `refuse_unapproved` in `app/agent.py` | Built |
 | FS-001 | `GovernancePlugin.before_tool_callback` | Built |
 | SBX-001 | Phase A02 | Planned |
 | VER-001 | Phases A02 and A03 | Planned |
-| REV-001 | Phase A03; `ai-review.yml` applies it to pull requests | Planned |
+| REV-001 | `tests/unittests/test_adk_conventions.py`; `ai-review.yml` applies it to pull requests | Commit |
 | OBS-001 | `tests/unittests/test_telemetry.py` | Commit |
 | QUAL-001 | Quality score test (S09) | Stage 9 |
 

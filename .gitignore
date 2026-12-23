@@ -8,6 +8,7 @@ __pycache__/
 .claude/.checks_fingerprint
 .claude/.session_governance/
 .sessions/
+input/
 output/
 app/.adk/
 build/

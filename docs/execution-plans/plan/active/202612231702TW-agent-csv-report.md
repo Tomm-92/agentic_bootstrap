@@ -75,7 +75,7 @@ and updates its own ledger rows.
 - [x] **Hook check:** the SessionStart message names the governance hash and this plan, and
       `.venv/bin/pytest -q tests/governance/test_hooks.py tests/governance/test_settings.py`
       passes.
-- [ ] **`skeleton`** (5 to 17)
+- [x] **`skeleton`** (5 to 17)
   - The unit tests in 16 pass, and the extended profile check passes on the live profile.
   - `.venv/bin/python -m scripts.local_session "Report on sample.csv"` stops at
     `approve_intent`'s confirmation, which shows the whole request.
@@ -170,6 +170,14 @@ Each step adds the verifier's output here.
 4. The allowlists aren't in the first proposal, because no value changes.
 5. The design session stayed in auto mode, the owner's decision on 2026-12-23 (spec,
    Concern 8).
+6. `skeleton`: a work item name may hold digits, such as `q1-sales`, by the pattern
+   `check_branch.sh` uses for a branch slug.
+7. `skeleton`: the executor's callback checks every `analyst_agent` call in the planner's
+   latest turn, not only the last, because one turn can hold several.
+8. `skeleton`: `intent.json` holds the canonical JSON, so its SHA-256 is `intent_sha`.
+9. `skeleton`: `README.md` and the tree in `ARCHITECTURE.md` describe the finished agent,
+   because no later step may edit the README and the slices can't edit either. The analyst
+   and reviewer have no tools until `A02` and the slices add them.
 
 ## Owner actions
 

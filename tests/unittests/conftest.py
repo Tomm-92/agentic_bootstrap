@@ -67,9 +67,10 @@ def no_network(monkeypatch):
 
 @pytest.fixture
 def fake_llm(monkeypatch):
-  """Replaces the root agent's model, and checks the test used its whole script."""
+  """Replaces both configured models, and checks the test used its whole script."""
   llm = FakeLlm()
   monkeypatch.setattr(agent.root_agent, 'model', llm)
+  monkeypatch.setattr(agent.reviewer_agent, 'model', llm)
   yield llm
   assert not llm.script, f'The agent stopped before using: {llm.script}'
 
