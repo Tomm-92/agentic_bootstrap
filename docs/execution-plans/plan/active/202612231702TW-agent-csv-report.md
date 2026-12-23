@@ -134,8 +134,11 @@ and updates its own ledger rows.
    and adds an agent tech-debt row.
 7. **A failed review leaves no run record.** When the reviewer's reply isn't valid JSON, or
    the session goes over budget during the review, ADK reports a node error and
-   `RUN_RECORD.md` isn't written (seen by the `A02` step in a throwaway test). `A05`
-   decides which tracker it belongs in.
+   `RUN_RECORD.md` isn't written (seen by the `A02` step in a throwaway test). Also,
+   a report rewritten after its review keeps the old `RUN_RECORD.md` until the next review
+   replaces it (from reading the code). `A05` decides which tracker they belong in.
+8. **VER-001 is `pass` on a mocked sandbox.** The final proposal may make it `active` before
+   the container has run, so the owner should run the sandbox tests before applying it.
 
 ## Proof
 
@@ -201,6 +204,13 @@ Each step adds the verifier's output here.
 - `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
   stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
   `profile_csv` runs after that point, so only the unit tests cover it.
+
+**`slice-write_report`,** 2026-12-23, the verifier on `9a6fae1`:
+
+- `checks_on_stop.sh` with `force`: exit 0, no output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
+  `write_report` runs after that point, so only the unit tests cover it.
 
 ## Decisions
 
