@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections import defaultdict
@@ -39,8 +40,11 @@ def fetch(run: str, first_launch: datetime, retention_days: int, now: datetime) 
     start = int(hour.timestamp()) * 10**9
     params = {'query': query, 'start': start, 'end': start + 3600 * 10**9 - 1}
     url = f'{LOKI}?{urllib.parse.urlencode({**params, "limit": LIMIT, "direction": "forward"})}'
-    with opener.open(url, timeout=30) as response:
-      results = json.load(response)['data']['result']
+    try:
+      with opener.open(url, timeout=30) as response:
+        results = json.load(response)['data']['result']
+    except urllib.error.URLError as e:
+      raise SystemExit(f'Loki did not answer on 127.0.0.1:3100: {e.reason}') from e
     found = [r['stream'] for r in results for _ in r['values']]
     if len(found) >= LIMIT:
       raise SystemExit(
