@@ -161,6 +161,29 @@ Each step adds the verifier's output here.
 - `pytest -q tests/governance/test_hooks.py`: `234 passed in 18.15s`.
   `pytest -q tests/governance/test_settings.py`: `57 passed in 0.05s`.
 
+**`skeleton`,** 2026-12-23, the verifier on `f4ed69d`:
+
+- `checks_on_stop.sh` with `force`: exit 0, no output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the whole request in its arguments:
+
+  ```text
+  waiting for confirmation: {
+    "id": "adk-cf5673cd-6a95-4ee6-8984-ab5975028b47",
+    "args": {
+      "request": {
+        "csv_file": "sample.csv",
+        "title": "Sample report",
+        "columns": [],
+        "questions": [],
+        "statistics": ["count", "missing", "mean", "median", "min", "max", "top_values"]
+      },
+      "work_item": "sample-report"
+    },
+    "name": "approve_intent"
+  }
+  ```
+
 ## Decisions
 
 1. `eval_runs` goes from 5 to 3. The owner's choice, from the purpose inputs.
