@@ -61,8 +61,10 @@ The work is split into two changes, in this order:
 | Baseline run | Run label `baseline`: design session 2026-12-11 16:32 UTC, build session 17:02 UTC, for plan A00 on `governance/agent-purpose` | **Done.** Recorded in `docs/records/build-baseline/README.md` |
 | Telemetry gaps | `docs/execution-plans/plan/completed/202612222048TW-build-telemetry-gaps.md` | **Merged** 2026-12-22 (`add0236`). The dashboard's run totals read Loki, and the collector drops the identity fields |
 | Baseline record | Plan `202612222024TW`, branch `docs/build-baseline` | The evidence, corrected figures, method and purpose inputs. Pull request for the owner to open |
+| Agent-builder skill | Intent and spec `202612230851TW-agent-builder-skill`, plan `docs/execution-plans/plan/active/202612230851TW-agent-builder-skill.md`, branch `governance/agent-builder-skill` | Intent and spec **accepted** 2026-12-23. **Built**, with the protected files in `proposals/202612230851TW/`, for the owner to apply. Covers step 7's A00 loose ends |
 
-Steps 1 to 6 below are done. Pick up at step 7.
+Steps 1 to 7 below are done. Next: the owner applies `proposals/202612230851TW/`, then a
+new session follows the plan's "Next session".
 
 ## What the spec designs
 
@@ -249,3 +251,8 @@ unless the owner wants it.
 Start a new session at the repo root and say:
 
 > Read docs/execution-plans/handover-agent-gov.md and continue from "Next steps".
+
+Until plan `202612230851TW` is completed, say instead:
+
+> Read docs/execution-plans/plan/active/202612230851TW-agent-builder-skill.md and continue
+> from "Next session".

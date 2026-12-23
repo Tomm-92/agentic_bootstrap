@@ -125,15 +125,15 @@ comment changes, so the apply changes the governance hash (GOV-006).
       `.venv/bin/python` on the path. Edit the launcher with the Edit tool (risk 2).
 - [x] **References:** the `rules.yaml`, `project_governance.md` and
       `agent_deployment.md` proposals, then `README.md` and `observability/README.md`.
-- [ ] **Run the governance tests against the proposal,** with
+- [x] **Run the governance tests against the proposal,** with
       `HOOKS_DIR=proposals/202612230851TW/.claude/hooks`,
       `GITHOOKS_DIR=proposals/202612230851TW/.githooks`,
       `SETTINGS_PATH=proposals/202612230851TW/.claude/settings.json` and
       `AGENT_BUILDER_ROOT=proposals/202612230851TW`. Paste the output under Proof.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
+- [x] ruff, mypy, vulture, and the unit and governance tests pass (verifier subagent).
       Paste the output under Proof.
-- [ ] Record spec requirement 37 as `deferred`, in Proof and Owner actions.
-- [ ] **Write `## Next session`,** because the apply changes the governance hash
+- [x] Record spec requirement 37 as `deferred`, in Proof and Owner actions.
+- [x] **Write `## Next session`,** because the apply changes the governance hash
       (GOV-006). Update `handover-agent-gov.md`'s "Where things stand". Commit, then stop
       for the owner to apply.
 - [ ] **In a new session, after the apply commit:** remove decision 1's skips in one
@@ -157,7 +157,90 @@ comment changes, so the apply changes the governance hash (GOV-006).
 
 ## Proof
 
-(Filled in while building.)
+**Against the proposal** (decision 4), 2026-12-23:
+
+```text
+$ HOOKS_DIR=proposals/202612230851TW/.claude/hooks pytest tests/governance/test_hooks.py -k "<the 27 tests that call only governance_gate.sh>"
+SKIPPED [5] tests/governance/test_hooks.py:189: the gate under test is the new one
+SKIPPED [4] tests/governance/test_hooks.py:209: the gate under test is the new one
+52 passed, 9 skipped, 181 deselected in 5.42s
+
+$ HOOKS_DIR=proposals/202612230851TW/.claude/hooks SETTINGS_PATH=proposals/202612230851TW/.claude/settings.json AGENT_BUILDER_ROOT=proposals/202612230851TW pytest tests/governance/test_build_files.py tests/governance/test_settings.py tests/governance/test_agent_builder.py
+73 passed in 0.33s
+
+$ (read-only check: proposed AGENTS.md protected list against the proposed settings deny and denyWrite, check_branch.sh and governance.yml)
+17 protected paths in the proposed AGENTS.md; missing: none
+```
+
+The 9 skips are the old gate's cases (decision 3).
+
+**The live tree**, through the `verifier` subagent:
+
+```text
+$ echo '{"force": true}' | CLAUDE_PROJECT_DIR=$PWD .claude/hooks/checks_on_stop.sh
+(no output; exit code 0: ruff check, ruff format --check, vulture, mypy and the tests pass)
+```
+
+And for the counts:
+
+```text
+$ .venv/bin/pytest -q
+718 passed, 39 skipped, 1 deselected in 50.52s
+```
+
+The skips include decision 1's, in `test_agent_builder.py`, `test_build_files.py`,
+`test_hooks.py`'s new gate cases and `test_settings.py`'s wiring case.
+
+**The report against the baseline:** `test_build_report.py` passes, with 535 requests and
+$30.66, design $5.69, and A03 $5.11 over 13.0 minutes, matching
+`docs/records/build-baseline/README.md`.
+
+**The split (risk 3):** every row of the spec's "What moves where" has its target heading
+in the proposed `agent_governance.md` or `SKILL.md`. Each `## A0N` group keeps its
+acceptance criteria and ledger line. The MVP rule is in the introduction.
+
+**Spec requirement 37, the owner's checks: `deferred`.** They need the applied skill in a
+live session, a running stack and the owner's terminal. They are Owner actions 2.
+
+## Next session
+
+**Where the work stands.** Everything to the apply is done and committed on
+`governance/agent-builder-skill`. The protected files are in `proposals/202612230851TW/`:
+
+- `.claude/skills/agent-builder/SKILL.md` and `step.md`
+- `.claude/hooks/governance_gate.sh` and `build_files.sh`
+- `.claude/settings.json`
+- `.githooks/check_branch.sh` and `.github/workflows/governance.yml`
+- `AGENTS.md`
+- `docs/bootstrap-implementation/agent_governance.md`, `project_governance.md` and
+  `agent_deployment.md`
+- `governance/rules.yaml`, whose header comment is the only change
+
+**What the owner applies.** Review the folder, then in your terminal:
+
+```bash
+cp -R proposals/202612230851TW/. . && rm -rf proposals/202612230851TW
+git add -A && git commit -m "Apply proposal 202612230851TW: the agent-builder skill" \
+  -m "Governance: $(git rev-parse HEAD:governance)
+Plan: 202612230851TW"
+```
+
+The trailer takes the hash before the commit, which check_trailers.sh expects. The
+governance hash changes, so start a new session (GOV-006).
+
+**The new session's first steps:**
+
+1. Read this plan. Name it and its rules.
+2. In one commit, remove decision 1's skips and decision 3's old gate cases: the
+   `pytestmark` in `test_agent_builder.py` and `test_build_files.py`, the `skipif` on
+   `test_build_files_hook_is_wired`, and in `test_hooks.py` the old cases (the
+   `DESIGN`-phrase, `A00` and `governance/build-telemetry` cases), `NEW_GATE`,
+   `old_gate`, `new_gate`, the `BUILD_BRANCH` switch and `_a00_plan`. Change no
+   assertion of a kept case, and give the reason in the commit message.
+3. Run the checks on the live tree through the `verifier` subagent, and paste the
+   output under Proof.
+4. Tick the last two steps, move this plan to `completed/`, and commit.
+5. Tell the owner that Owner actions 2 and 3 remain.
 
 ## Decisions
 
@@ -187,6 +270,35 @@ comment changes, so the apply changes the governance hash (GOV-006).
      on it. That rests on the hooks reference, which says the hook "receives that line
      as you typed it rather than the expanded skill content". Owner actions 2 gains a
      check that `/agent-builder design` in plain `claude` is blocked.
+3. **The old gate cases keep running until the apply.** `test_hooks.py` reads which gate
+   it has (`NEW_GATE`). The old cases skip under the new gate, and the new ones skip
+   under the old gate. The build-run case's branch follows the gate too. So the live
+   gate stays tested. The skip-removal commit deletes the old cases, `NEW_GATE`, its
+   two marks and the branch switch, and changes no assertion of a kept case.
+4. **Proof against the proposal, without copying hooks.** Building an overlay of the
+   live hooks with the proposed ones on top was denied, because it copies protected
+   files, and wasn't retried. Instead:
+   - each test file runs against the proposal for the files it changes: the 27 tests
+     that call only `governance_gate.sh`, and `test_build_files.py`,
+     `test_settings.py` and `test_agent_builder.py`
+   - a read-only check compares the proposed `AGENTS.md` protected list with the
+     proposed settings, `check_branch.sh` and `governance.yml`
+
+   `test_hooks.py`'s branch-check cases parse the live `AGENTS.md`, so they cover the
+   skill's path only after the apply (spec requirement 31).
+5. **`project_governance.md`'s lists.** The skill joins its three protected-path lists:
+   the sandbox sample, the deny rules and the "Protected paths" paragraph. Its
+   CODEOWNERS step already covers the skill through `.claude/`. Those lists also lack
+   `agent_deployment.md`. That gap is older than this plan and outside its spec, and
+   the live settings and `AGENTS.md` do list `agent_deployment.md`, so it isn't tracked.
+6. **The report's labels.** The main thread is `design` in the design session and
+   `orchestration` in the build, as in the baseline record. A subagent with no
+   `phases.jsonl` row is `(no phase record)`. A permission prompt you answered is a
+   `tool_decision` whose `source` starts with `user`. The report counts it, but doesn't
+   time it.
+7. **`README.md` beyond sections 5 and 6.** The file table's row 4, the four-steps
+   line and step 3 also named the old way to run the build. Step 3 gains the MVP
+   rule, the backlog and the purpose-inputs file.
 
 ## Owner actions
 
