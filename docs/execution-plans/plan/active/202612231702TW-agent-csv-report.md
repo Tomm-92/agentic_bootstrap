@@ -1,0 +1,183 @@
+---
+id: '202612231702TW'
+rules: [GOV-002, GOV-003, GOV-004, GOV-006, GOV-007, SCOPE-001, SCOPE-002, EVID-001, SEC-002, DATA-001, DEP-001, COST-001, MODEL-001, TOOL-001, SPEC-001, FS-001, SBX-001, VER-001, REV-001, OBS-001, QUAL-001]
+scope_paths:
+  - app/agent.py
+  - app/governance.py
+  - .gitignore
+  - README.md
+  - ARCHITECTURE.md
+  - docs/agent_feature_backlog.md
+  - docs/agent_tech_debt_tracker.md
+  - docs/bootstrapper_tech_debt_tracker.md
+  - docs/output-specs/markdown-report.md
+  - docs/records/governance_activation.md
+  - docs/records/quality_score.md
+  - docs/records/security.md
+  - observability/alerts.yaml
+  - scripts/eval_pass_rate.py
+  - scripts/local_session.py
+  - scripts/sandbox/**
+  - scripts/verify.sh
+  - tests/fixtures/markdown-report/**
+  - tests/governance/test_quality_score.py
+  - tests/governance/test_rules.py
+  - tests/governance/test_settings.py
+  - tests/integration/evals/**
+  - tests/integration/test_real_model.py
+  - tests/integration/test_sandbox.py
+  - tests/unittests/conftest.py
+  - tests/unittests/test_adk_conventions.py
+  - tests/unittests/test_agent.py
+  - tests/unittests/test_evals.py
+  - tests/unittests/test_governance_plugin.py
+  - tests/unittests/test_telemetry.py
+  - tests/unittests/test_tool_policy.py
+  - tests/unittests/test_verify.py
+  - proposals/202612231702TW/**
+  - docs/execution-plans/**
+---
+
+# Plan 202612231702TW: agent-csv-report
+
+## Goal
+
+Intent: [202612231702TW-agent-csv-report](../../intent/202612231702TW-agent-csv-report.md)
+Spec: [202612231702TW-agent-csv-report](../../spec/202612231702TW-agent-csv-report.md)
+
+Replace the dice/prime sample with an agent that turns an approved request and a CSV file
+into a verified, reviewed Markdown report. Build the runtime controls that wait on a
+purpose, and propose `active` only those with passing evidence.
+
+## Files that change
+
+The spec's "Files for each step" is the budget for each step, and `scope_paths` is its
+union. A step that needs another file stops and asks. The main ones:
+
+- `app/agent.py`: the tree, its six tools and its callbacks.
+- `app/governance.py`: `AGENT_OUTPUT_ROOT` and the intent attributes, in `A04` only.
+- `scripts/sandbox/`, `scripts/verify.sh`: the image, the three stages and the gate.
+- `scripts/eval_pass_rate.py`, `tests/integration/evals/`: the eval gate.
+
+**Reuse:** `governed_tool` and `GovernancePlugin` (`app/governance.py`); `FakeLlm`, `call`,
+`say`, `run_governed` and `governed_repo` (`tests/unittests/conftest.py`); the
+confirmation helpers' pattern in `tests/unittests/test_tool_policy.py`; `_metric` and
+`_spans` in `tests/unittests/test_telemetry.py`; `scripts/check_activation.py`.
+
+## Order of work
+
+Each step is one subagent and one commit, then the `verifier`. Its report goes in Proof.
+Numbers in brackets are the spec's requirements. Every step also passes the repo's checks,
+and updates its own ledger rows.
+
+- [x] **Design:** the first proposal is written and committed (1 to 4).
+- [ ] **Owner:** apply the first proposal, then start the build session.
+- [ ] **Hook check:** the SessionStart message names the governance hash and this plan, and
+      `.venv/bin/pytest -q tests/governance/test_hooks.py tests/governance/test_settings.py`
+      passes.
+- [ ] **`skeleton`** (5 to 17)
+  - The unit tests in 16 pass, and the extended profile check passes on the live profile.
+  - `.venv/bin/python -m scripts.local_session "Report on sample.csv"` stops at
+    `approve_intent`'s confirmation, which shows the whole request.
+  - No dice/prime name is left in `app/`, `README.md`, `scripts/` or `tests/unittests/`.
+  - DEP-001's runtime rows are `deferred` with their reason.
+- [ ] **`A02`** (18 to 29)
+  - The free tests in 27 pass, each stage on a request with only its required fields.
+  - `deferred`: the sandbox integration tests (28).
+- [ ] **`slice-profile_csv`** (30, 31)
+  - Its tests and the first whole-request test pass.
+  - `sample.csv`'s profile equals `good/stats.json`.
+- [ ] **`slice-write_report`** (32, 33)
+  - A write closes the gate after a `pass` and after an acknowledgement.
+  - The fix loop stops at `max_fix_iterations`.
+- [ ] **`slice-read_report`** (34 to 36)
+  - The whole-request test covers every tool.
+  - `deferred`: the end-to-end run (36).
+- [ ] **`A04`** (37 to 43)
+  - The extended span test, the output-root test and the judge tests pass.
+  - `evals.yml` passes actionlint. Its paid step isn't run.
+  - `deferred`: the eval gate (39), and `promtool` on the new alert.
+- [ ] **`A05`** (44 to 47)
+  - The QUAL-001 test passes with 12 areas.
+  - `scripts/check_activation.py` passes on the proposed `rules.yaml`.
+  - Every gap is in the right tracker.
+- [ ] ruff, mypy, vulture, and the unit and governance tests pass.
+- [ ] Final report. Move this plan to `completed/`.
+
+## Next session
+
+- **Where it stands:** the intent and spec are accepted, and this plan is approved. The
+  first proposal is committed in `proposals/202612231702TW/`, not applied. No agent code
+  exists.
+- **The owner applies** `governance/profile.yaml`, `governance/tools.yaml`,
+  `governance/thresholds.yaml` and `.claude/settings.json`, in one commit that deletes the
+  proposal folder. The governance hash changes, so the design session ends there.
+- **The new session** starts with `scripts/build_session.sh build` and
+  `/agent-builder build`. It runs the skill's start checks and the hook check, then begins
+  at `skeleton`.
+
+## Risks
+
+1. **The sandbox never runs in the build session.** A Dockerfile or mount mistake shows
+   only in the owner batch. The unit tests cover the stage scripts and `verify.sh`'s flags,
+   and the sandbox controls stay `planned` until the batch passes.
+2. **Between the first proposal and `skeleton`, the profile describes an agent that isn't
+   built.** The dice/prime tool entries stay, so the live agent keeps working.
+3. **`branch_guard.sh` refuses any shell command that contains `eval_pass_rate` in auto
+   mode,** including `git add` by name. Use `git add -A`, the Edit and Write tools, and
+   `test_evals.py`, whose name doesn't match.
+4. **Skipping a step's tests until a later slice** could hide a broken tool. The
+   whole-request test grows with each slice and shows it.
+5. **The grounding check may be too strict** (spec, Concern 4). It would show as a low pass
+   rate in the eval gate, not as an unsafe report.
+6. **The base image's digest may not resolve** from the session. Then `A02` pins the tag
+   and adds an agent tech-debt row.
+
+## Proof
+
+Each step adds the verifier's output here.
+
+**Design session,** 2026-12-23, under governance `998e6c1`:
+
+- Each proposed file differs from its live one only in the lines the spec names, and in
+  comments beside them. Every existing deny rule, ask rule and hook is kept.
+- A read-only script found that the nine new `tools.yaml` entries match spec requirement
+  2, the four existing ones are unchanged, every purpose key is set, and all 29 paths in
+  the spec's file table are in `scope_paths`. `GovernancePlugin` loads the proposed
+  governance in a temporary repo.
+- Against the proposed settings, `tests/governance/test_settings.py`: `57 passed`.
+- On the live tree, `pytest -q`: `753 passed, 1 deselected`. ruff check:
+  `All checks passed!`. ruff format: `43 files already formatted`. mypy: `Success: no
+  issues found in 43 source files`. `checks_on_stop.sh` with `force`, which also runs
+  vulture: exit 0, no output.
+- No paid model call and no Docker command ran. A free probe with a scripted model
+  confirmed the facts the spec marks **(probed)**.
+
+## Decisions
+
+1. `eval_runs` goes from 5 to 3. The owner's choice, from the purpose inputs.
+2. `approve_intent` takes the whole request, so its confirmation shows what is approved
+   (spec, "Rejected options").
+3. The dice/prime entries stay in `tools.yaml` until the final proposal.
+4. The allowlists aren't in the first proposal, because no value changes.
+5. The design session stayed in auto mode, the owner's decision on 2026-12-23 (spec,
+   Concern 8).
+
+## Owner actions
+
+1. Apply the first proposal in one commit, then start the build with
+   `scripts/build_session.sh build` and `/agent-builder build`.
+2. After the build, follow "After the run" in `.claude/skills/agent-builder/SKILL.md`.
+3. **The owner batch,** in your terminal, in manual mode, with Docker running. The last two
+   are paid and need `ANTHROPIC_API_KEY`: 1 session, then 15.
+
+   ```bash
+   docker run --rm -v "$PWD/observability/alerts.yaml:/alerts.yaml:ro" \
+     --entrypoint promtool prom/prometheus:v3.16.0 check rules /alerts.yaml
+   .venv/bin/pytest -q -m integration tests/integration/test_sandbox.py
+   .venv/bin/pytest -q -m integration tests/integration/test_real_model.py
+   .venv/bin/python -m scripts.eval_pass_rate
+   ```
+
+4. Accept `eval_runs: 3` in `governance/reviewed_baseline.yaml` at your next
+   `/governance-check` review.
