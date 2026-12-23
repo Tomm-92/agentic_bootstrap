@@ -106,12 +106,12 @@ comment changes, so the apply changes the governance hash (GOV-006).
 - [x] **Gate proposal.** The design match `(^|[[:space:]])/agent-builder[[:space:]]+design\b`,
       case ignored, and the build match `governance/agent-build-*`. Remove the old
       phrase, the `governance/agent-purpose` branch and the `A00-*` plan condition.
-- [ ] **`test_hooks.py` gate cases**, in their own commit, giving the reason: spec
+- [x] **`test_hooks.py` gate cases**, in their own commit, giving the reason: spec
       requirement 30 changes the sessions the gate recognises.
       - Add `governance/agent-builder-skill` to the branches that aren't gated, because
         it shares the prefix `agent-build`.
       - Skip the new cases while the gate under test has no `agent-builder` (decision 1).
-- [ ] **The `Phase:` trailer case** in `test_hooks.py`: `check_trailers.sh` accepts it.
+- [x] **The `Phase:` trailer case** in `test_hooks.py`: `check_trailers.sh` accepts it.
 - [ ] **Settings, `check_branch.sh` and `governance.yml` proposals,** plus the
       `test_settings.py` wiring case for `build_files.sh`. Skip that case while the
       settings under test have no `build_files.sh`.

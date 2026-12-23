@@ -521,6 +521,12 @@ def test_commit_msg_accepts_valid_trailers(repo):
   assert result.returncode == 0, result.stderr
 
 
+def test_commit_msg_accepts_a_phase_trailer(repo):
+  add_plan(repo)
+  result = repo.commit_msg(f'{trailers(repo)}Phase: slice-csv_reader\n')
+  assert result.returncode == 0, result.stderr
+
+
 def test_commit_msg_accepts_a_plan_in_completed(repo):
   repo.write('docs/execution-plans/plan/completed/0001-a.md', PLAN)
   assert repo.commit_msg(trailers(repo)).returncode == 0
