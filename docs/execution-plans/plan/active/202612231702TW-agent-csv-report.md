@@ -132,6 +132,10 @@ and updates its own ledger rows.
    rate in the eval gate, not as an unsafe report.
 6. **The base image's digest may not resolve** from the session. Then `A02` pins the tag
    and adds an agent tech-debt row.
+7. **A failed review leaves no run record.** When the reviewer's reply isn't valid JSON, or
+   the session goes over budget during the review, ADK reports a node error and
+   `RUN_RECORD.md` isn't written (seen by the `A02` step in a throwaway test). `A05`
+   decides which tracker it belongs in.
 
 ## Proof
 
@@ -183,6 +187,13 @@ Each step adds the verifier's output here.
     "name": "approve_intent"
   }
   ```
+
+**`A02`,** 2026-12-23, the verifier on `786e7c1`:
+
+- `checks_on_stop.sh` with `force`: exit 0, no output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
+- Not run: `tests/integration/test_sandbox.py`, which needs Docker (owner batch).
 
 ## Decisions
 
