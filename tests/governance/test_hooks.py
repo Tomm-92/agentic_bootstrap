@@ -123,29 +123,33 @@ MARKER = {'BUILD_TELEMETRY_RUN': 'run-1'}
 
 
 def _build_branch(repo):
-  repo.git('switch', '-q', '-c', 'governance/agent-purpose')
-
-
-def _a00_plan(repo):
-  add_plan(repo, 'A00-agent-purpose.md')
+  repo.git('switch', '-q', '-c', 'governance/agent-build-csv-report')
 
 
 def _main(repo):
   pass
 
 
+def _branch(name):
+  return lambda repo: repo.git('switch', '-q', '-c', name)
+
+
+def _deployment_plan(repo):
+  add_plan(repo, '202612061123TM-agent-deployment.md')
+
+
 @pytest.mark.parametrize(
   ('setup', 'prompt', 'kind'),
   [
-    (_build_branch, 'Build plan A00.', 'build'),
-    (_a00_plan, 'Build plan A00.', 'build'),
-    (_main, DESIGN, 'design'),
-    (_main, f'{DESIGN.upper()} The purpose inputs are in notes.md.', 'design'),
-    (_build_branch, DESIGN, 'design'),
+    (_main, '/agent-builder design', 'design'),
+    (_main, '/AGENT-BUILDER DESIGN', 'design'),
+    (_main, '@docs/notes.md /agent-builder design', 'design'),
+    (_main, '/agent-builder design docs/purpose-inputs.md', 'design'),
+    (_build_branch, 'Carry on.', 'build'),
   ],
-  ids=['build branch', 'A00 plan', 'design phrase', 'design phrase in capitals', 'resumed design'],
+  ids=['design command', 'in capitals', 'after a file prefix', 'with inputs', 'build branch'],
 )
-def test_design_and_build_sessions_need_the_launcher(repo, setup, prompt, kind):
+def test_agent_builder_sessions_need_the_launcher(repo, setup, prompt, kind):
   setup(repo)
   result = repo.gate('UserPromptSubmit', prompt=prompt)
   assert blocked(result)
@@ -153,12 +157,20 @@ def test_design_and_build_sessions_need_the_launcher(repo, setup, prompt, kind):
   assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt, env=MARKER))
 
 
-@pytest.mark.parametrize('branch', ['main', 'governance/build-telemetry'])
-@pytest.mark.parametrize('prompt', ['Build plan 0001.', 'Summarise agent_governance.md.'])
-def test_other_sessions_need_no_launcher(repo, branch, prompt):
-  if branch != 'main':
-    repo.git('switch', '-q', '-c', branch)
-  add_plan(repo)
+@pytest.mark.parametrize(
+  'setup',
+  [
+    _main,
+    _branch('governance/agent-purpose'),
+    _branch('governance/agent-deployment'),
+    _branch('governance/agent-builder-skill'),
+    _deployment_plan,
+  ],
+  ids=['main', 'agent-purpose', 'agent-deployment', 'agent-builder-skill', 'deployment plan'],
+)
+@pytest.mark.parametrize('prompt', ['Build plan 0001.', 'Summarise agent_governance.md.', DESIGN])
+def test_other_sessions_need_no_launcher_now(repo, setup, prompt):
+  setup(repo)
   assert not blocked(repo.gate('UserPromptSubmit', prompt=prompt))
 
 
@@ -464,6 +476,12 @@ def trailers(repo, plan='0001'):
 def test_commit_msg_accepts_valid_trailers(repo):
   add_plan(repo)
   result = repo.commit_msg(trailers(repo))
+  assert result.returncode == 0, result.stderr
+
+
+def test_commit_msg_accepts_a_phase_trailer(repo):
+  add_plan(repo)
+  result = repo.commit_msg(f'{trailers(repo)}Phase: slice-csv_reader\n')
   assert result.returncode == 0, result.stderr
 
 

@@ -61,8 +61,10 @@ The work is split into two changes, in this order:
 | Baseline run | Run label `baseline`: design session 2026-12-11 16:32 UTC, build session 17:02 UTC, for plan A00 on `governance/agent-purpose` | **Done.** Recorded in `docs/records/build-baseline/README.md` |
 | Telemetry gaps | `docs/execution-plans/plan/completed/202612222048TW-build-telemetry-gaps.md` | **Merged** 2026-12-22 (`add0236`). The dashboard's run totals read Loki, and the collector drops the identity fields |
 | Baseline record | Plan `202612222024TW`, branch `docs/build-baseline` | The evidence, corrected figures, method and purpose inputs. Pull request for the owner to open |
+| Agent-builder skill | Intent and spec `202612230851TW-agent-builder-skill`, plan `docs/execution-plans/plan/completed/202612230851TW-agent-builder-skill.md`, branch `governance/agent-builder-skill` | Intent and spec **accepted** 2026-12-23. **Completed** 2026-12-23. Proposal applied in 68ceeb1. The owner's live checks (spec requirement 37) passed the same day. The plan's Owner action 3 remains. Covers step 7's A00 loose ends |
 
-Steps 1 to 6 below are done. Pick up at step 7.
+Steps 1 to 7 below are done. Next: the owner merges
+`governance/agent-builder-skill` and does Owner action 3 in plan `202612230851TW`.
 
 ## What the spec designs
 

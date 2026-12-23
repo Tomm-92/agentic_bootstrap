@@ -7,9 +7,10 @@
 # unless exactly one plan is active and the path is inside its scope_paths (plan
 # files are exempt so a plan can be drafted), and denies an edit that accepts an
 # intent or spec, which only the owner does.
-# Spec 202612042212TW: an agent_governance.md design or build session must come from
-# scripts/build_session.sh, which turns build telemetry on and sets BUILD_TELEMETRY_RUN,
-# so UserPromptSubmit blocks one without that marker. Other sessions are untouched.
+# Specs 202612042212TW and 202612230851TW: an /agent-builder design or build session
+# must come from scripts/build_session.sh, which turns build telemetry on and sets
+# BUILD_TELEMETRY_RUN, so UserPromptSubmit blocks one without that marker. Other
+# sessions are untouched.
 input=$(cat)
 cd "$CLAUDE_PROJECT_DIR" || exit 0
 event=$(jq -r .hook_event_name <<<"$input")
@@ -32,13 +33,13 @@ case ${#plans[@]} in
   *) plan="Several active plans (${plans[*]}): ask which applies; code edits are blocked." ;;
 esac
 status="Governance in effect: $sha (governance/rules.yaml). Use it in the commit trailer. $plan"
-# The build session runs on its branch under plan A00. The design session starts on
-# main, so only its documented start phrase identifies it.
+# The build session runs on the branch the design session made. The design session
+# starts on main, so only its command identifies it, matched anywhere because the IDE
+# can put the open file's path before it.
 kind=
-if grep -qiE 'design session in .*agent_governance\.md' <<<"$(jq -r '.prompt // empty' <<<"$input")"; then
+if grep -qiE '(^|[[:space:]])/agent-builder[[:space:]]+design\b' <<<"$(jq -r '.prompt // empty' <<<"$input")"; then
   kind=design
-elif [[ $(git branch --show-current) == governance/agent-purpose ||
-  (${#plans[@]} -eq 1 && ${plans[0]##*/} == A00-*) ]]; then
+elif [[ $(git branch --show-current) == governance/agent-build-* ]]; then
   kind=build
 fi
 

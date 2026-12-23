@@ -2,9 +2,9 @@
 # Format and change process: governance/README.md. <profile.x> refers to
 # governance/profile.yaml. A control's status moves from planned to active
 # only through an owner PR, in the change that makes the control real.
-# "(S0N)" names the stage in docs/bootstrap-implementation/project_governance.md, and "(A0N)"
-# the phase in docs/bootstrap-implementation/agent_governance.md, that builds a planned
-# control.
+# "(S0N)" names the stage in docs/bootstrap-implementation/project_governance.md that
+# builds a planned control, and "(A0N)" the control group in
+# docs/bootstrap-implementation/agent_governance.md that it belongs to.
 rules:
   # --- Governance itself -------------------------------------------------
   - id: GOV-001

@@ -109,6 +109,10 @@ def test_build_phase_hook_is_wired():
   assert any('build_phase.sh' in c for c in _commands('SubagentStop'))
 
 
+def test_build_files_hook_is_wired():
+  assert any('build_files.sh' in c for c in _matched('PostToolUse', 'Read|Write|Edit'))
+
+
 @pytest.mark.parametrize(
   'rule', ['Bash(*build_session.sh design*)', 'Bash(*build_session.sh build*)']
 )

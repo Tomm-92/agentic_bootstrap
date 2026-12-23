@@ -31,6 +31,9 @@ framework's conventions.
   row goes in `docs/bootstrapper_tech_debt_tracker.md`, or in
   `docs/agent_tech_debt_tracker.md` when the gap is specific to the product agent in
   `app/` and would go away with a different one.
+- A feature the product agent's MVP leaves out goes in `docs/agent_feature_backlog.md`,
+  not a tracker: deferring it is a choice, not a gap. A row holds enough to start
+  `/intent` on its own branch.
 - Never read, print or commit `.env` files (SEC-001).
 - Never set `Status: accepted` on an intent or spec. Only the owner accepts them.
 - Use auto mode only when the README's "When to use auto mode" allows it. Otherwise
@@ -53,6 +56,7 @@ Never write to these, and never do so indirectly through a script or command (GO
 - `docs/bootstrap-implementation/agent_governance.md`
 - `docs/bootstrap-implementation/agent_deployment.md`
 - `.claude/settings.json`, `.claude/settings.local.json` and `.claude/hooks/`
+- `.claude/skills/agent-builder/`
 - `.github/` and `.githooks/`
 - `AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md` and `app/CLAUDE.md`
 - `ruff.toml`, `pytest.ini` and `mypy.ini`
@@ -137,13 +141,14 @@ tests/                  not a package: no `__init__.py` here or in subfolders
   integration/          real-model tests; spend credits
   governance/           rule catalogue and profile tests; also free
 docs/
-  bootstrap-implementation/  the instructions that built this project
+  bootstrap-implementation/  the instructions that built this project, and the agent's requirements
   execution-plans/      intents, specs, plans, their templates and the handover
   records/              quality score, security sign-off and activation ledger
   diagrams/             governance controls diagram
   contract-requests/    requests to change the agentic_infra contract, and their template
   bootstrapper_tech_debt_tracker.md  deferred gaps in the bootstrap
   agent_tech_debt_tracker.md         deferred gaps in the agent it builds
+  agent_feature_backlog.md           features the agent's MVP left out
 governance/             rules, profile, thresholds, allowlists and tool tiers
 scripts/                local session, activation, scope and chain checks; not a package
 observability/          local telemetry stack

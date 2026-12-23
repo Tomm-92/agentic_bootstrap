@@ -16,10 +16,10 @@ They cover two kinds of agent:
 This file bootstraps every control that can be built before anyone knows
 what the product agent will do: build-time controls for coding agents, CI,
 and the runtime governance layer, tool policy and observability that will
-wrap the agent. Once the agent's purpose is known,
-`docs/bootstrap-implementation/agent_governance.md` adds the controls that depend on
-it, also in one run: the agent's tools, the verification sandbox, the
-intent-first workflow and evals. Until then, the controls it builds stay
+wrap the agent. Once the agent's purpose is known, the
+`/agent-builder` skill builds the agent and the controls that depend on it, to the
+requirements in `docs/bootstrap-implementation/agent_governance.md`: the agent's tools,
+the verification sandbox, the intent-first workflow and evals. Until then, the controls it builds stay
 `planned`.
 
 Both files describe the project through `governance/profile.yaml`. Stage 2
@@ -216,7 +216,7 @@ Nothing here depends on the agent's purpose.
 ## Stage map
 
 Later stages depend only on earlier ones. In the rule catalogue, `(S0N)` names
-the stage that builds a planned control, and `(A0N)` the phase in
+the stage that builds a planned control, and `(A0N)` the control group in
 `docs/bootstrap-implementation/agent_governance.md`.
 
 | Stage | Builds | Earlier phase |
@@ -552,6 +552,7 @@ SCOPE-001, SCOPE-002, EVID-001 (commit evidence).
          "./.claude/settings.json",
          "./.claude/settings.local.json",
          "./.claude/hooks",
+         "./.claude/skills/agent-builder",
          "./.github",
          "./.githooks",
          "./AGENTS.md",
@@ -1012,7 +1013,7 @@ product agent has a workload with a baseline.
 
 QUAL-001 as tested. DATA-001 ORR as `deferred`, with this owner check: sign off
 `docs/records/security.md` at "After the run" in
-`docs/bootstrap-implementation/agent_governance.md`.
+`.claude/skills/agent-builder/SKILL.md`.
 
 ---
 
@@ -1093,7 +1094,8 @@ rules, plus:
   `Edit(/governance/**)`, `Edit(/docs/bootstrap-implementation/project_governance.md)`,
   `Edit(/docs/bootstrap-implementation/agent_governance.md)`,
   `Edit(/.claude/settings.json)`, `Edit(/.claude/settings.local.json)`,
-  `Edit(/.claude/hooks/**)`, `Edit(/.github/**)`, `Edit(/.githooks/**)`,
+  `Edit(/.claude/hooks/**)`, `Edit(/.claude/skills/agent-builder/**)`,
+  `Edit(/.github/**)`, `Edit(/.githooks/**)`,
   `Edit(/AGENTS.md)`, `Edit(/CLAUDE.md)`,
   `Edit(/<profile.product_agent.path>/AGENTS.md)`,
   `Edit(/<profile.product_agent.path>/CLAUDE.md)`,
@@ -1130,9 +1132,9 @@ rules, plus:
 **Protected paths** (the deny list above): `governance/` (including the
 profile), this file, `docs/bootstrap-implementation/agent_governance.md`,
 `.claude/settings.json`, `.claude/settings.local.json`,
-`.claude/hooks/`, `.github/`, `.githooks/`, `AGENTS.md`, `CLAUDE.md`,
-`<profile.product_agent.path>/AGENTS.md`, `<profile.product_agent.path>/CLAUDE.md`,
-`ruff.toml`, `pytest.ini` and `mypy.ini`.
+`.claude/hooks/`, `.claude/skills/agent-builder/`, `.github/`, `.githooks/`,
+`AGENTS.md`, `CLAUDE.md`, `<profile.product_agent.path>/AGENTS.md`,
+`<profile.product_agent.path>/CLAUDE.md`, `ruff.toml`, `pytest.ini` and `mypy.ini`.
 
 ### Acceptance criteria
 
@@ -1229,8 +1231,8 @@ The `docs/records/security.md` sign-off waits for
 `docs/bootstrap-implementation/agent_governance.md`, because it needs a product agent's data
 handling to be meaningful. DATA-001 ORR stays `planned` until then.
 
-Then continue with `docs/bootstrap-implementation/agent_governance.md` once the agent's
-purpose is known. Until then, normal working applies: **one plan per session**, and every change to
+Then build the agent with `/agent-builder design`, then `/agent-builder build` (README
+section 5), once its purpose is known. Until then, normal working applies: **one plan per session**, and every change to
 a protected path goes through `proposals/<plan ID>/` for the owner to apply. A
 plan that amends a stage takes the stage's ID plus a lowercase letter: `S05a`,
 then `S05b`.
@@ -1341,9 +1343,9 @@ agent in the system.
 phases can be applied to it. It is protected like the rest of `governance/`,
 so a change to what the agent may produce or touch is a governance change.
 
-Stage 2 fills the keys known at bootstrap. Phase A01 of
-`docs/bootstrap-implementation/agent_governance.md` fills the purpose keys; its
-appendices show two complete profiles.
+Stage 2 fills the keys known at bootstrap. The `/agent-builder` design session fills
+the purpose keys, to `A01.3` of `docs/bootstrap-implementation/agent_governance.md`;
+the skill shows two complete profiles.
 
 ```yaml
 # Describes this project's agentic product. Rules and phases refer to these
@@ -1374,9 +1376,9 @@ silently splits the value into extra keys; the schema test catches this.
 # Format and change process: governance/README.md. <profile.x> refers to
 # governance/profile.yaml. A control's status moves from planned to active
 # only through an owner PR, in the change that makes the control real.
-# "(S0N)" names the stage in docs/bootstrap-implementation/project_governance.md, and "(A0N)"
-# the phase in docs/bootstrap-implementation/agent_governance.md, that builds a planned
-# control.
+# "(S0N)" names the stage in docs/bootstrap-implementation/project_governance.md that
+# builds a planned control, and "(A0N)" the control group in
+# docs/bootstrap-implementation/agent_governance.md that it belongs to.
 rules:
   # --- Governance itself -------------------------------------------------
   - id: GOV-001

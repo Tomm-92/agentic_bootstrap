@@ -1,5 +1,5 @@
 #!/bin/bash
-# Spec 202612042212TW. Starts an agent_governance.md design or build session with Claude
+# Spec 202612042212TW. Starts an /agent-builder design or build session with Claude
 # Code's telemetry on. Claude Code ignores OTEL exporter variables in the repo's settings,
 # so they go in this process's environment only, which leaves other repos untouched.
 # BUILD_TELEMETRY_RUN is the marker governance_gate.sh checks, because hooks don't see
@@ -59,4 +59,11 @@ export OTEL_METRICS_INCLUDE_ACCOUNT_UUID=false
 export OTEL_RESOURCE_ATTRIBUTES=build.run=$run,build.session=$session
 export BUILD_TELEMETRY_RUN=$run
 echo "Build telemetry run $run, $session session."
-exec claude "$@"
+# Spec 202612230851TW: not exec, so that when claude exits the launcher writes the run's
+# report. A relaunch rewrites it with the run so far.
+status=0
+claude "$@" || status=$?
+sleep 10 # The collector batches, so let the session's last events reach Loki.
+.venv/bin/python scripts/build_report.py "$run" ||
+  echo "build_session: the report failed. Once Loki answers, run: .venv/bin/python scripts/build_report.py $run" >&2
+exit "$status"
