@@ -106,15 +106,18 @@ and updates its own ledger rows.
 
 ## Next session
 
-- **Where it stands:** the intent and spec are accepted, and this plan is approved. The
-  first proposal is committed in `proposals/202612231702TW/`, not applied. No agent code
-  exists.
-- **The owner applies** `governance/profile.yaml`, `governance/tools.yaml`,
-  `governance/thresholds.yaml` and `.claude/settings.json`, in one commit that deletes the
-  proposal folder. The governance hash changes, so the design session ends there.
+- **Where it stands:** the owner paused the build after `slice-read_report`. Every step up to
+  it is committed and has passed the verifier. All six tools exist. Nothing is blocked or
+  half-finished.
+- **The owner applies** nothing yet. `proposals/202612231702TW/` holds only part of the final
+  proposal, so it stays in place, although start check 4 expects no such folder. The first
+  proposal was applied in `ac1d712`.
 - **The new session** starts with `scripts/build_session.sh build` and
-  `/agent-builder build`. It runs the skill's start checks and the hook check, then begins
-  at `skeleton`.
+  `/agent-builder build`, which continues run `run-202612231656`. It repeats the start checks
+  and the hook check, then begins at `A04`.
+- **The build report:** exiting rewrites `docs/records/builds/run-202612231656.md`. It stays
+  uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
+  leaves it out.
 
 ## Risks
 
@@ -211,6 +214,15 @@ Each step adds the verifier's output here.
 - `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
   stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
   `write_report` runs after that point, so only the unit tests cover it.
+
+**`slice-read_report`,** 2026-12-23, the verifier on `6a29549`:
+
+- `checks_on_stop.sh` with `force`: exit 0, no output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
+  `read_report` runs after that point, so only the unit tests cover it.
+- Not run: `tests/integration/test_real_model.py`, which is paid and needs Docker (owner
+  batch).
 
 ## Decisions
 
