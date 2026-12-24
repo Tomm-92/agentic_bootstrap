@@ -77,12 +77,12 @@ archived run in `docs/records/builds/run-202612231656/` as test data.
 Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
 
 - [x] **Write this plan** to `plan/active/` and commit it.
-- [ ] **Finding 1.** Commit a test that pushes a commit whose plan isn't in the working tree,
+- [x] **Finding 1.** Commit a test that pushes a commit whose plan isn't in the working tree,
       as a strict `xfail`. Then propose the fix. Also test that a commit whose plan is missing
       from its own files is still refused.
-- [ ] **Open bugs block activation** (6). Add `with_open_bugs` and its tests: one rule ID, several,
+- [x] **Open bugs block activation** (6). Add `with_open_bugs` and its tests: one rule ID, several,
       and a reason with none.
-- [ ] **`check_proposal.sh`** (7, 8):
+- [x] **`check_proposal.sh`** (7, 8):
   - Refuse uncommitted changes. Clone to a temporary folder, link `.venv`, and point the
     clone's `main` at this repo's.
   - Apply the proposal, delete its folder and commit.
@@ -91,14 +91,14 @@ Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
   - Fail on any finding that isn't `[weakened]`, other than the clone's `core.hooksPath`.
     Print each weakening.
   - Test it on small temporary repos with stub checks, so the suite stays quick.
-- [ ] **Export at exit** (15). First, in its own commit, change `test_fetch_stops_at_lokis_limit`:
+- [x] **Export at exit** (15). First, in its own commit, change `test_fetch_stops_at_lokis_limit`:
       the spec changes that behaviour. Then:
   - Write `loki-<run>-<yyyymmdd>-<hh>.json.gz` for each hour that has events. Split an hour
     at the limit in half, down to one second.
   - Write the Prometheus samples, and the rows of the three `.jsonl` files that belong to the
     run, matched on the run label or on its events' session IDs.
   - Write `report.md` beside them, in `output/build-telemetry/<run>/`.
-- [ ] **`archive_build.py`** (16 to 19), run as `.venv/bin/python -m scripts.archive_build`:
+- [x] **`archive_build.py`** (16 to 19), run as `.venv/bin/python -m scripts.archive_build`:
   - Run it on the agent's branch, with a clean tree. The branch name gives the documents and
     the plan ID.
   - Check everything before the commit. gitleaks needs `--max-archive-depth 1` to look inside
@@ -109,8 +109,8 @@ Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
     fields. An unknown field stops the archive and is named.
   - Test each stop condition, and that the new branch passes the trailer, branch, scope and
     chain checks.
-- [ ] **The launcher's reminder** (20), at start and exit, with its tests.
-- [ ] **`reviewer.md`,** with a test that its tools are exactly the three read-only ones.
+- [x] **The launcher's reminder** (20), at start and exit, with its tests.
+- [x] **`reviewer.md`,** with a test that its tools are exactly the three read-only ones.
 - [ ] **The requirements proposal** (11, 12, 14), then **the skill proposal** (1 to 5, 9, 10, 13,
       14, 18). Tests cover the size limits, citations, the four requirements and the secret's name.
 - [ ] **The pages:** `README.md`, `observability/README.md` and the plan template. Then remove the
