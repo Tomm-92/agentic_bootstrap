@@ -106,11 +106,14 @@ and updates its own ledger rows.
 - [x] Final report. Move this plan to `completed/`.
 - [x] **Proposal fix** (reopened, decision 29): every check passes in a scratch clone with
       the final proposal applied.
-- [ ] **Code review fixes** (reopened, decision 33): each bug's test failed before its fix and
-      passes after it, and every check passes, with and without the final proposal applied.
+- [x] **Code review** (reopened, decision 33): its six bugs are reproduced and logged. Not
+      fixed, because the agent will be discarded (decision 34).
 
 ## Next session
 
+- **The agent will be discarded** (decision 34). The final proposal, the owner batch and the
+  paid runs below aren't needed. What is kept is the build report, and the tracker's last
+  eleven rows.
 - **Where it stands:** the build is finished. Every step is committed and has passed the
   verifier. What is left is the owner's.
 - **The owner applies** the final proposal, `proposals/202612231702TW/`: `rules.yaml` with
@@ -124,8 +127,8 @@ and updates its own ledger rows.
 - **The build report:** exiting rewrites `docs/records/builds/run-202612231656.md`. It stays
   uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
   leaves it out.
-- **After this branch merges,** a follow-up plan on its own `governance/` branch fixes the
-  agent-builder and the paid-command guard. It starts from the last eight rows of
+- **A follow-up plan** on its own `governance/` branch fixes the agent-builder, the
+  paid-command guard and what a coding session can read. It starts from the last eleven rows of
   `docs/bootstrapper_tech_debt_tracker.md`, each naming the file and section to change.
 
 ## Risks
@@ -357,7 +360,7 @@ Each step adds the verifier's output here.
     auto mode the guard refused the free sandbox tests, so they stay in the owner batch.
 32. **`observability/README.md` joins `scope_paths`,** approved by the owner on 2026-12-24,
     and is brought up to date (risk 9). The plan was reopened for this too.
-33. **Reopened for a code review's fixes on 2026-12-24,** with the owner's approval. The build
+33. **Reopened for a code review on 2026-12-24,** with the owner's approval. The build
     had no code review. One run after it found six bugs, each reproduced or read in the code:
     - A resumed executor got the user's chat, not the approved request (SPEC-001).
     - An old confirmation accepted newer high findings it never showed (VER-001).
@@ -365,6 +368,9 @@ Each step adds the verifier's output here.
     - Phone numbers with brackets, and card numbers followed by more digits, weren't found.
     - Card numbers from a numeric column, which end in `.0`, weren't found.
     - `run_verify` had no time limit.
+34. **The bugs aren't fixed.** The owner said on 2026-12-24 that this agent will be discarded:
+    the run was to test the agent-builder skill and record its telemetry. The tests that
+    reproduce the bugs stay, marked `xfail`, as evidence for the tracker rows.
 
 ## Owner actions
 
