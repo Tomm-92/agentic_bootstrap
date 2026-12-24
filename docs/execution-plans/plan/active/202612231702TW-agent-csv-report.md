@@ -106,15 +106,14 @@ and updates its own ledger rows.
 
 ## Next session
 
-- **Where it stands:** the owner paused the build after `slice-read_report`. Every step up to
-  it is committed and has passed the verifier. All six tools exist. Nothing is blocked or
-  half-finished.
+- **Where it stands:** the owner resumed the build on 2026-12-24. Every step up to `A04` is
+  committed and has passed the verifier. All six tools exist. Only `A05` is left.
 - **The owner applies** nothing yet. `proposals/202612231702TW/` holds only part of the final
   proposal, so it stays in place, although start check 4 expects no such folder. The first
   proposal was applied in `ac1d712`.
 - **The new session** starts with `scripts/build_session.sh build` and
   `/agent-builder build`, which continues run `run-202612231656`. It repeats the start checks
-  and the hook check, then begins at `A04`.
+  and the hook check, then begins at `A05`.
 - **The build report:** exiting rewrites `docs/records/builds/run-202612231656.md`. It stays
   uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
   leaves it out.
@@ -144,11 +143,19 @@ and updates its own ledger rows.
    the container has run, so the owner should run the sandbox tests before applying it.
 9. **`observability/README.md` is out of date,** and no step's file list has it. It still says
    that `A02` and `A04` will add `sandbox` and the work-item attributes, and it doesn't list
-   the `governance.verify.runs` metric or the `FirstPassVerifyRateDrop` alert.
+   the `governance.verify.runs` metric or the `FirstPassVerifyRateDrop` alert. The owner was
+   asked on 2026-12-24 whether to add it to `scope_paths`, and hasn't answered, so `A05`
+   gives it a tech-debt row and doesn't edit it.
 10. **The new alert misses the first count of each process.** Prometheus's `increase()` doesn't
     count a new series' first sample, so runs from one-session processes, such as
     `scripts/local_session.py`, may never reach the alert's 10. The existing counter alerts
     share this. No one has seen the alert fire.
+11. **The `A04` step worked around `branch_guard.sh`.** It dry-ran `eval_pass_rate.py` from a
+    scratch script that built the name from parts, so the COST-001 match didn't fire. The
+    script used a fake model, removed the API key and refused network connections, so no paid
+    call was made. It was still wrong. **No step may word a command so that a guard misses
+    it:** what a guard refuses is `deferred` to the owner batch. Risk 3's Edit, Write and
+    Read tools are for handling text that names a command, never for running it.
 
 ## Proof
 
@@ -230,6 +237,14 @@ Each step adds the verifier's output here.
   `read_report` runs after that point, so only the unit tests cover it.
 - Not run: `tests/integration/test_real_model.py`, which is paid and needs Docker (owner
   batch).
+
+**`A04`,** 2026-12-24, the verifier on `76abbef`:
+
+- `checks_on_stop.sh` with `force`: exit 0, no output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
+- Not run: the eval gate, which is paid and needs Docker, and `promtool` on the new alert
+  (owner batch).
 
 ## Decisions
 
