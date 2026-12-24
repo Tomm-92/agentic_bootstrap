@@ -7,6 +7,7 @@ import os
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -158,7 +159,7 @@ def stack(tmp_path, monkeypatch):
   events = [
     event('api_request', f'{t:%Y-%m-%dT%H:%M:%SZ}', session_id='s', cost_usd='1.5') for t in hours
   ]
-  answers = {
+  answers: dict[str, list[Any]] = {
     build_report.LOKI: list(zip([int(t.timestamp()) for t in hours], events, strict=True)),
     build_report.PROMETHEUS: [{'metric': {'job': 'j'}, 'values': [[0, '1']]}],
   }
