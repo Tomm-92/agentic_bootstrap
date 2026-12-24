@@ -22,3 +22,17 @@ groups:
           severity: warning
         annotations:
           summary: A session has used over 75% of the session_token_budget of 200000.
+      - alert: FirstPassVerifyRateDrop
+        # `or vector(0)`: a day with no pass at all has no series to sum.
+        expr: |
+          (sum(increase(governance_verify_runs_total{first_pass="true", gate="pass"}[1d])) or vector(0))
+            / sum(increase(governance_verify_runs_total{first_pass="true"}[1d]))
+          < 0.8 * (
+            sum(increase(governance_verify_runs_total{first_pass="true", gate="pass"}[1d] offset 1d))
+              / sum(increase(governance_verify_runs_total{first_pass="true"}[1d] offset 1d))
+          )
+          and sum(increase(governance_verify_runs_total{first_pass="true"}[1d])) >= 10
+        labels:
+          severity: warning
+        annotations:
+          summary: Fewer reports pass verification on their first run than the day before.

@@ -1,0 +1,59 @@
+# MODEL-001: the product agent's eval cases, against the real model. Advisory and paid
+# (COST-001): the paid step runs only while the secret EVALS_ANTHROPIC_API_KEY is set, which
+# is how the owner approves this spending. No other workflow's key is used.
+name: evals
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  pull_request:
+    paths:
+      - app/**
+      - governance/**
+      - docs/output-specs/**
+permissions:
+  contents: read
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      HAS_KEY: ${{ secrets.EVALS_ANTHROPIC_API_KEY != '' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -m venv .venv && .venv/bin/pip install -r requirements-dev.lock
+      - name: List the capability rules when models.yaml changes
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git diff --quiet "$BASE_SHA...HEAD" -- governance/allowlists/models.yaml && exit 0
+          {
+            echo 'This pull request changes the model allowlist. Review these capability rules:'
+            echo
+            .venv/bin/python -c '
+          import yaml
+          for rule in yaml.safe_load(open("governance/rules.yaml"))["rules"]:
+              if rule["kind"] == "capability":
+                  print("- {id}: {rule}".format(**rule))
+          '
+          } >>"$GITHUB_STEP_SUMMARY"
+      - name: Say why the evals are skipped
+        if: ${{ env.HAS_KEY != 'true' }}
+        run: echo 'Skipped the evals, because the secret EVALS_ANTHROPIC_API_KEY is not set.' >>"$GITHUB_STEP_SUMMARY"
+      - name: Run the evals
+        if: ${{ env.HAS_KEY == 'true' }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.EVALS_ANTHROPIC_API_KEY }}
+        run: |
+          set -o pipefail
+          .venv/bin/python -m scripts.eval_pass_rate | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.HAS_KEY == 'true' }}
+        with:
+          name: evals
+          path: output/evals
+          retention-days: 30

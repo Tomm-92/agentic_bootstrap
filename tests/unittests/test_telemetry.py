@@ -10,6 +10,7 @@ from app.governance import governance_hash
 IDENTITY = {'session.id', 'user.id', 'governance.sha', 'guardrail.result'}
 MODEL_ATTRIBUTES = IDENTITY | {'model.id', 'tokens.input', 'tokens.output', 'latency.ms'}
 TOOL_ATTRIBUTES = IDENTITY | {'tool.name', 'tool.tier'}
+NO_FINDINGS = {'critical': 0, 'high': 0, 'medium': 0, 'low': 0}
 
 
 def fine() -> dict[str, str]:
@@ -74,6 +75,36 @@ async def test_session_emits_every_invariant_attribute(repo, telemetry):
     assert span.attributes['session.id'] == stored.id
     assert span.attributes['user.id'] == 'u'
     assert span.attributes['governance.sha'] == governance_hash(repo.path)
+    assert 'intent.sha' not in span.attributes
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+  ('verified', 'gate', 'counts'),
+  [
+    ({}, 'none', NO_FINDINGS),
+    # What write_report leaves.
+    ({'verify_gate': None, 'verify_counts': {}}, 'none', NO_FINDINGS),
+    (
+      {'verify_gate': 'block', 'verify_counts': {**NO_FINDINGS, 'critical': 2, 'low': 1}},
+      'block',
+      {**NO_FINDINGS, 'critical': 2, 'low': 1},
+    ),
+  ],
+  ids=['before a verify', 'after a write', 'after a verify'],
+)
+async def test_every_span_in_a_work_item_carries_its_intent(
+  repo, telemetry, verified, gate, counts
+):
+  state = {'intent_sha': 'abc', 'work_item': 'w1', **verified}
+  await run_governed(repo, [call('fine'), say('done')], [fine], state=state)
+  spans = _spans(telemetry, 'governance.model_call') + _spans(telemetry, 'execute_tool fine')
+  assert len(spans) == 3
+  expected = {'intent.sha': 'abc', 'work_item': 'w1', 'verify.gate': gate} | {
+    f'verify.findings.{severity}': count for severity, count in counts.items()
+  }
+  for span in spans:
+    assert expected.items() <= span.attributes.items()
 
 
 @pytest.mark.asyncio

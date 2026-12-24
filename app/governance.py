@@ -1,5 +1,6 @@
 """The runtime governance layer: fail closed, stamp evidence, re-inject rules, enforce budgets."""
 
+import os
 import subprocess
 import time
 from collections.abc import Callable
@@ -71,6 +72,18 @@ def _load(repo: Path, name: str) -> dict[str, Any]:
   return loaded
 
 
+def _output_root(repo: Path) -> Path:
+  """The profile's output root, or the folder inside it that AGENT_OUTPUT_ROOT names."""
+  root: Path = repo / _load(repo, 'profile.yaml')['product_agent']['output_root']
+  value = os.environ.get('AGENT_OUTPUT_ROOT')
+  if value is None:
+    return root
+  folder = (repo / value).resolve()
+  if root.resolve() not in folder.parents:
+    raise GovernanceError(f'FS-001: AGENT_OUTPUT_ROOT {value!r} is not inside {root}')
+  return folder
+
+
 def _refusal(text: str) -> types.Content:
   return types.Content(role='model', parts=[types.Part(text=text)])
 
@@ -96,8 +109,10 @@ class GovernancePlugin(BasePlugin):
     super().__init__(name='governance')
     self.repo = repo
     self.sha = governance_hash(repo)
-    self.budget: int = _load(repo, 'thresholds.yaml')['session_token_budget']
-    self.output_root = repo / _load(repo, 'profile.yaml')['product_agent']['output_root']
+    thresholds = _load(repo, 'thresholds.yaml')
+    self.budget: int = thresholds['session_token_budget']
+    self.severities = list(thresholds['severity_gate'])
+    self.output_root = _output_root(repo)
     self.tools: dict[str, dict[str, Any]] = _load(repo, 'tools.yaml')['tools']
     # deployed_sinks receive data from the deployed agent (DATA-001); they are never tool targets.
     self.services = {
@@ -114,12 +129,22 @@ class GovernancePlugin(BasePlugin):
     self.rules_text = f'Governance rules in effect ({self.sha}):\n' + '\n'.join(runtime_rules)
     self.model_calls: dict[tuple[str, str], tuple[Span, float]] = {}
 
-  def _identity(self, context: CallbackContext) -> dict[str, str]:
-    return {
+  def _identity(self, context: CallbackContext) -> dict[str, str | int]:
+    identity: dict[str, str | int] = {
       'session.id': context.session.id,
       'user.id': context.user_id,
       'governance.sha': self.sha,
     }
+    state = context.state
+    if 'intent_sha' in state:
+      counts = state.get('verify_counts', {})
+      identity |= {
+        'intent.sha': state['intent_sha'],
+        'work_item': state['work_item'],
+        'verify.gate': state.get('verify_gate') or 'none',
+        **{f'verify.findings.{severity}': counts.get(severity, 0) for severity in self.severities},
+      }
+    return identity
 
   def _end_model_call(self, context: CallbackContext, **attributes: str | int) -> None:
     span, started = self.model_calls.pop((context.invocation_id, context.agent_name))

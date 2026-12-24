@@ -13,6 +13,7 @@ import yaml
 from conftest import call, say
 from google.adk.runners import InMemoryRunner
 from test_agent import REQUEST, Session
+from test_telemetry import _metric
 
 from app import agent
 from scripts.sandbox import conformance, content, run_stages, secrets
@@ -369,6 +370,24 @@ async def test_every_attempt_counts_toward_the_cap(fake_llm, sandbox, approved):
   assert len(responses) == limit + 1
   assert 'Stop' in responses[-1]['error']
   assert sandbox == []
+
+
+def _runs(telemetry):
+  points = _metric(telemetry, 'governance.verify.runs')
+  return {(p.attributes['gate'], p.attributes['first_pass']): p.value for p in points}
+
+
+@pytest.mark.asyncio
+async def test_each_run_that_gives_a_gate_is_counted(fake_llm, sandbox, approved, telemetry):
+  before = _runs(telemetry)
+  sandbox += [[CRITICAL], None, []]
+  fake_llm.script = [ANALYSE, *[VERIFY] * 3, say('Verified.'), say('Done.')]
+  await approved.say('Go')
+  after = _runs(telemetry)
+  assert {k: n - before.get(k, 0) for k, n in after.items() if n != before.get(k)} == {
+    ('block', True): 1,
+    ('pass', False): 1,
+  }
 
 
 async def _ask_to_acknowledge(fake_llm, sandbox, approved):

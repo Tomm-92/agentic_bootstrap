@@ -87,6 +87,7 @@ def test_other_deny_rules_are_kept(rule):
     'Bash(*ci_triage* run*)',
     'Bash(*claude* -p*)',
     'Bash(*claude* --print*)',
+    'Bash(*eval_pass_rate*)',
   ],
 )
 def test_paid_model_runs_ask_first(rule):

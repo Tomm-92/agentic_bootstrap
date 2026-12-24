@@ -18,7 +18,7 @@ from google.adk.sessions.state import State
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 from google.genai import types
-from opentelemetry import trace
+from opentelemetry import metrics, trace
 from pydantic import BaseModel, Field, ValidationError
 
 from .governance import GovernancePlugin, governed_tool
@@ -29,6 +29,8 @@ MODEL_ID = 'claude-haiku-5-5'
 REVIEWER_MODEL_ID = 'claude-sonnet-5-5'
 _thresholds = yaml.safe_load((REPO / 'governance/thresholds.yaml').read_text())
 MAX_VERIFY_RUNS: int = 1 + _thresholds['max_fix_iterations']
+
+_verify_runs = metrics.get_meter('governance').create_counter('governance.verify.runs')
 
 # Building the plugin at import makes the agent fail closed.
 plugin = GovernancePlugin(REPO)
@@ -264,6 +266,7 @@ def run_verify(tool_context: ToolContext) -> dict[str, Any]:
     return {'status': 'error', 'error': f'Stop: all {runs} verify runs are used. Report why.'}
   state['verify_runs'] = runs + 1
   state['verify_gate'] = None
+  state['verify_counts'] = {}
   state['acknowledged'] = False
   try:
     # A failed run must not return the last run's gate.
@@ -279,6 +282,7 @@ def run_verify(tool_context: ToolContext) -> dict[str, Any]:
     error = 'The sandbox failed, so there is no gate. Running scripts/verify.sh shows why.'
     return {'status': 'error', 'error': error}
   findings = [finding for stage in summary['stages'].values() for finding in stage]
+  _verify_runs.add(1, {'gate': summary['gate'], 'first_pass': runs == 0})
   state['verify_gate'] = summary['gate']
   state['verify_counts'] = summary['counts_by_severity']
   if summary['gate'] == 'acknowledge':

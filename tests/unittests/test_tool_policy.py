@@ -5,7 +5,7 @@ from conftest import call, run_governed, say
 from google.adk.flows.llm_flows.functions import REQUEST_CONFIRMATION_FUNCTION_CALL_NAME
 from google.genai import types
 
-from app.governance import DECISION_PREFIX, governed_tool
+from app.governance import DECISION_PREFIX, GovernanceError, GovernancePlugin, governed_tool
 
 TOOLS = {
   'free_tool': {'tier': 'free', 'rules': [], 'paths': [], 'targets': []},
@@ -204,6 +204,27 @@ async def test_path_inside_the_work_item_is_allowed(repo, prefix):
   response, _, _, _ = await _call_once(repo, write_file, state={'work_item': 'w1'}, path=path)
   assert response['status'] == 'success'
   assert ran == [path]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(('path', 'inside'), [('output/evals/w1/x', True), ('output/w1/x', False)])
+async def test_agent_output_root_replaces_the_output_root(repo, monkeypatch, path, inside):
+  monkeypatch.setenv('AGENT_OUTPUT_ROOT', 'output/evals')
+  response, _, _, _ = await _call_once(repo, write_file, state={'work_item': 'w1'}, path=path)
+  assert (response['status'] == 'success') is inside
+  assert ran == ([path] if inside else [])
+
+
+@pytest.mark.parametrize('value', ['', 'output', 'output/../app', 'outputs', '/etc', 'output/link'])
+def test_agent_output_root_outside_the_output_root_stops_the_agent(
+  repo, monkeypatch, tmp_path_factory, value
+):
+  # app/agent.py builds the plugin at import, so this stops the agent there.
+  (repo.path / 'output').mkdir()
+  (repo.path / 'output/link').symlink_to(tmp_path_factory.mktemp('outside'))
+  monkeypatch.setenv('AGENT_OUTPUT_ROOT', value)
+  with pytest.raises(GovernanceError, match='AGENT_OUTPUT_ROOT'):
+    GovernancePlugin(repo.path)
 
 
 # --- External targets ------------------------------------------------------------------

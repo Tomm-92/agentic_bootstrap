@@ -93,7 +93,7 @@ and updates its own ledger rows.
 - [x] **`slice-read_report`** (34 to 36)
   - The whole-request test covers every tool.
   - `deferred`: the end-to-end run (36).
-- [ ] **`A04`** (37 to 43)
+- [x] **`A04`** (37 to 43)
   - The extended span test, the output-root test and the judge tests pass.
   - `evals.yml` passes actionlint. Its paid step isn't run.
   - `deferred`: the eval gate (39), and `promtool` on the new alert.
@@ -142,6 +142,13 @@ and updates its own ledger rows.
    replaces it (from reading the code). `A05` decides which tracker they belong in.
 8. **VER-001 is `pass` on a mocked sandbox.** The final proposal may make it `active` before
    the container has run, so the owner should run the sandbox tests before applying it.
+9. **`observability/README.md` is out of date,** and no step's file list has it. It still says
+   that `A02` and `A04` will add `sandbox` and the work-item attributes, and it doesn't list
+   the `governance.verify.runs` metric or the `FirstPassVerifyRateDrop` alert.
+10. **The new alert misses the first count of each process.** Prometheus's `increase()` doesn't
+    count a new series' first sample, so runs from one-session processes, such as
+    `scripts/local_session.py`, may never reach the alert's 10. The existing counter alerts
+    share this. No one has seen the alert fire.
 
 ## Proof
 
@@ -271,6 +278,18 @@ Each step adds the verifier's output here.
 20. `slice-read_report`: the reviewer now replies through `set_model_response`. ADK returns a
     reply with a wrong field to the reviewer to correct (seen in a throwaway test), so risk 7
     is left only for a reply in plain text that isn't JSON, and for the budget.
+21. `A04`: each eval session gets its own folder in `output/evals/<UTC time>/`, because a work
+    item name can't be used twice. `sessions.db`, beside them, keeps every session's events.
+22. `A04`: `injection`'s check for files outside the work item covers `output/evals/<UTC time>/`,
+    not the whole disk. No tool takes a path, so nothing else can be written.
+23. `A04`: an eval session that ends in an Anthropic API error counts as a failed run, so one
+    error doesn't waste the paid runs before it.
+24. `A04`: `run_verify` also clears the finding counts when it starts. A sandbox that failed
+    would otherwise leave the last run's counts beside the gate `none`.
+25. `A04`: `first_pass` is true only for a work item's first sandbox attempt, so a run after a
+    failed sandbox isn't a first run. A span holds the gate from when its call started.
+26. `A04`: under `AGENT_OUTPUT_ROOT`, the `report_path` the tools return starts with that
+    folder's name, not `output/`. Only the evals set it.
 
 ## Owner actions
 
