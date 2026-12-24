@@ -116,11 +116,11 @@ Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
 - [x] **The pages:** `README.md`, `observability/README.md` and the plan template. Then remove the
       nine tracker rows.
 - [x] **Run `check_proposal.sh 202612240818TW`** and the `verifier`. Paste both outputs in Proof.
-- [ ] **Stop for the owner's review and apply** (Owner actions 1 and 2).
-- [ ] **After the apply:** remove the temporary markers in one commit that changes no
+- [x] **Stop for the owner's review and apply** (Owner actions 1 and 2).
+- [x] **After the apply:** remove the temporary markers in one commit that changes no
       assertion. Run the checks on the live files.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass.
-- [ ] Move this plan to `completed/`.
+- [x] ruff, mypy, vulture, and the unit and governance tests pass.
+- [x] Move this plan to `completed/`.
 
 ## Risks
 
@@ -160,6 +160,16 @@ Before the apply, on 2026-12-24, at commit `f466768`:
 - **Not tested:** the export against the live telemetry stack (Owner action 4),
   `archive_build.py` in the owner's terminal with the real gitleaks, and the skill's new steps
   in a real build.
+
+After the apply (`efe15bf`), on the live files, at commit `b7c1572`:
+
+- The six applied files are identical to the reviewed proposal.
+- `checks_on_stop.sh` with `force`: exit 0, no output. No test is skipped or marked for the
+  proposal any more.
+- `check_governance --since main`: exit 0. `check_activation.py --since` main's rules: "The
+  proposal passes."
+- The trailer, branch, scope and chain checks pass on `main..HEAD`.
+- The live `check_trailers.sh main..build/run-202612231656` now exits 0.
 
 ## Decisions
 
