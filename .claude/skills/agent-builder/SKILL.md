@@ -36,12 +36,13 @@ mode, anything else `deferred`), as one ordered block of commands in the final r
 ```text
 Design:  grill to an MVP → intent ⏸ → spec ⏸ → plan ⏸ → first proposal → commit
 Owner:   apply the first proposal → commit
-Build:   start checks → skeleton → A02 → slice per tool → A04 → A05 → final report
+Build:   start checks → skeleton → A02 → slice per tool → A04, each reviewed
+         → branch review → A05 → proposal review → final report
 Owner:   exit the session → "After the run"
 ```
 
 **To resume,** start a new session the same way. Design continues from the first missing
-or unaccepted document, and build from the first unticked step.
+or unaccepted document, and build from the first unticked step or review.
 
 ## Rules for the run
 
@@ -93,8 +94,8 @@ The interview follows the technique of [`/grill-me`](https://www.aihero.dev/skil
 
 - **Ask in rounds.** A round holds only the inputs below whose prerequisites are
   answered. Ask one question at a time. For each, say what it controls, recommend a value
-  from the purpose and output, using the example profiles, say why, and offer the main
-  alternatives.
+  from the purpose and output, using the example profiles in `profiles.md` in this
+  skill's folder, say why, and offer the main alternatives.
 - **Push for the smaller answer.** For each candidate tool, output option and
   verification stage, ask whether the MVP needs it to deliver the purpose. A "no"
   becomes a backlog row with Source `interview`. The tree's fixed roles (`A03.2`) and
@@ -141,15 +142,21 @@ again after the spec, stop until the owner sets `Status: accepted` and `Accepted
 1. **The intent:** the confirmed answers, the MVP scope with its backlog rows, the
    paid-model approval and the open questions.
 2. **The spec** fixes the tree, each agent's tools with their tiers, `paths` and
-   `targets`, each stage and its one tool, the intent artifact's fields, and the
-   fixtures, eval cases and output specs at `A02.5`, `A04.1` and `A03.1`'s minimums,
-   with the reason for each category skipped. It gives the exact files for each build
-   step. A step's list also holds every test that reads or counts a file the step
-   changes: find them with `git grep -l <file name> tests/`. Its "Policies checked"
+   `targets`, each stage and its one tool, the sandbox's time limit (`A02.4`), the intent
+   artifact's fields, and the fixtures, eval cases and output specs at `A02.5`, `A04.1`
+   and `A03.1`'s minimums, with the reason for each category skipped. It gives the exact
+   files for each build step. For each file a step changes, search for everything that
+   reads or describes it. Each hit goes in that step's list, or is dismissed with a reason:
+
+   ```bash
+   git grep -l <file name> -- tests scripts '*.md' ':!docs/execution-plans' ':!docs/records'
+   ```
+
+   `A04`'s list always includes `observability/README.md`. The spec's "Policies checked"
    names every rule ID `agent_governance.md` cites.
 3. **The plan,** in plan mode: the plan ID, those rule IDs, `scope_paths` (see "The file
    list is the budget"), and a checklist of the build steps with their acceptance
-   criteria. Each step updates its own `pending` rows in
+   criteria, each followed by its review. Each step updates its own `pending` rows in
    `docs/records/governance_activation.md`.
 
 ### 4. First proposal and commit
@@ -173,41 +180,6 @@ cp -R proposals/<ID>/. . && rm -rf proposals/<ID>
 git add -A && git commit -m "Apply proposal <ID>: profile, tools and allowlists" \
   -m "Governance: $(git rev-parse HEAD:governance)
 Plan: <ID>"
-```
-
-### Example profiles
-
-A REST API builder, with one executor. Conformance runs Schemathesis against the
-approved OpenAPI document.
-
-```yaml
-product_agent:
-  path: api_chatbot
-  output_root: generated_apis
-  purpose: Designs REST APIs with the user and generates them in Go or Python.
-  output: REST API source code (Go/Gin or Python/FastAPI)
-  intent_artifact: OpenAPI 3 document
-  tools: [scaffold_api, write_file, add_dependency, run_verify]
-  verification: [secrets, sast, sca, iac, structure, functional, conformance]
-  package_ecosystems: [go, pypi]
-  external_targets: []
-```
-
-An infrastructure change agent, with two executors: one writes Terraform, one opens the
-pull request (`confirm`). `terraform apply` isn't a tool. The GitHub token lives in the
-harness, not the sandbox (`A02.3`).
-
-```yaml
-product_agent:
-  path: infra_agent
-  output_root: proposed_changes
-  purpose: Proposes Terraform changes for requested infrastructure and prepares them for review.
-  output: Terraform module changes plus a plan summary
-  intent_artifact: Change request (resources, environment, cost estimate, rollback plan)
-  tools: [write_file, run_verify, open_pull_request]
-  verification: [secrets, iac, policy, functional, conformance]
-  package_ecosystems: [terraform]
-  external_targets: [github.com/<org>/<infra repo>]
 ```
 
 ## Build session
@@ -244,7 +216,7 @@ In this order, one at a time:
 | `A02` | `A02` | `A02.1`, `A02.2`, `A02.3`, `A02.4`, `A02.5`, `A02.6`, `A03.4`, `A03.6` (run record) |
 | `slice-<tool>` | `slice-<tool>` | One per purpose tool, in the spec's order: `A01.1` for its entry, `A01.2` for `add_dependency`, and what the spec gives the tool. The first slice adds one fake-model test of a whole request: propose, approve, the executor's tool, `run_verify` with the sandbox mocked, then the reviewer. Each later slice extends it. |
 | `A04` | `A04` | `A04.1`, `A04.2`, `A04.3`, `A04.4` |
-| `A05` | `A05` | `A05.1`, `A05.2`, `A05.3`, `A05.4`. Then run the unit suites and the repo's checks, fix this run's breakage without weakening a control or a test, check every gap is in the right tracker, and move the plan to `completed/`. |
+| `A05` | `A05` | `A05.1`, `A05.2`, `A05.3`, `A05.4`. Then run the unit suites and the repo's checks, fix this run's breakage without weakening a control or a test, and check every gap is in the right tracker. Commit, run `scripts/check_proposal.sh <ID>`, and tick the step in a second commit only when it exits 0. |
 
 For each unticked step, start a fresh `general-purpose` subagent. Its prompt begins
 with the line `Phase: <label>`, then names the step, the plan, the agent's spec, the
@@ -260,19 +232,44 @@ After each step:
 - When a step stops to ask, ask the owner, record the answer in the plan's Decisions,
   and start a new subagent for the step. Answers come only from the owner, never from a
   subagent's report.
+- Then review it, as below.
 
-Stop after `A05`, or on a `failed` step.
+Stop on a `failed` step.
 
-### 4. Final report
+### 4. Reviews
+
+Each is a fresh `reviewer` subagent. It has no shell, so write its diff to the git-ignored
+`output/reviews/<label>.diff` first. Its prompt begins with `Phase: <label>`, then names what
+to review, the agent's spec, the sections to check and
+`.claude/skills/agent-builder/review.md`, and nothing else. Never pass on a step's report.
+
+| When | Label | Reviews |
+| --- | --- | --- |
+| After the `verifier` passes for each step but `A05` | The step's | The step's commits, and the sections it cites |
+| Before `A05` | `review` | `git diff main...HEAD`, against the whole spec |
+| After `A05` | `A05` | `proposals/<ID>/` against the spec, the code, the ledger's evidence and `A05.4` |
+
+If there are findings, start a fresh `general-purpose` subagent on `step.md`'s "To fix
+findings", with the same label and the findings, then call the `verifier`. A fix isn't
+reviewed again: the branch review covers it. Tick the review once each finding is fixed, or
+recorded as not reproduced. **Until then, don't start the next step.** If a fix needs a file
+outside the list, or a decision, ask the owner. After a fix that follows `A05`, commit and
+run `scripts/check_proposal.sh <ID>` again until it exits 0.
+
+After the proposal's review, move the plan to `completed/` and commit.
+
+### 5. Final report
 
 It lists every ledger item that isn't `pass`, the steps completed, deferred and blocked,
 the controls proposed `active` and why the others stay `planned`, the backlog rows
-added, the owner batch as one block of commands (the sandbox integration tests, the
+added, every weakening `check_proposal.sh` printed, every finding still open or not
+reproduced, the owner batch as one block of commands (the sandbox integration tests, the
 end-to-end run, then the eval gate), and the owner's actions in order. It ends with
 these lines, where `<run>` is this run's label from the SessionStart message:
 
 - "Exit this session now to end the run. The launcher then writes
-  `docs/records/builds/<run>.md`."
+  `output/build-telemetry/<run>/report.md`. If its `reviewer` rows add up to more than $9,
+  the reviews went over their budget."
 - "Start any later session on this branch with `scripts/build_session.sh build
   <run>-post`."
 
@@ -282,14 +279,17 @@ For the owner, in this order. The session lists these and doesn't attempt them.
 
 1. **Review** `proposals/<ID>/`, the ledger, and each `tools.yaml` entry against its
    tool's signature.
-2. **Check and apply the final proposal,** in one commit with the build report
-   (`docs/records/builds/<run>.md`), adding the trailers as for the first proposal:
-   `check_activation.py proposals/<ID>/governance/rules.yaml`, then
+2. **Check and apply the final proposal,** in one commit, adding the trailers as for the
+   first proposal: `scripts/check_proposal.sh <ID>`, then
    `cp -R proposals/<ID>/. . && rm -rf proposals/<ID> && git add -A`.
 3. **Decide the evals workflow's spending.** Its nightly and PR runs are paid, and the
-   run's approval doesn't cover them (COST-001). Add the API key as a repo secret only if
-   you approve. Without it the MODEL-001 eval gate stays `planned`.
-4. **Push, open a pull request and merge.** Confirm the evals workflow validates.
+   run's approval doesn't cover them (COST-001). Add the repo secret
+   `EVALS_ANTHROPIC_API_KEY` only if you approve. Without it the MODEL-001 eval gate stays
+   `planned`.
+4. **Archive the build, then push, open a pull request and merge.** On this branch, run
+   `.venv/bin/python -m scripts.archive_build <run> <kept|discarded> "<reason>"`, then the
+   push command it prints. A discarded agent's branch isn't merged, and needs only this and
+   item 1. Confirm the evals workflow validates.
 5. **Start a new session**, and rerun the real-tree tests.
 6. **Run the owner batch** in your terminal, in manual mode. Set a control `active`, in
    a governance commit, only when its check passes.

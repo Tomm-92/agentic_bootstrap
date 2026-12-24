@@ -117,6 +117,11 @@ The `run_verify` tool runs the sandbox and returns `{status, gate, counts, repor
 A failed sandbox returns an error status the model can retry, and never crashes the
 session.
 
+**The sandbox has a time limit,** set in the agent's spec. Reaching it stops the
+container and returns the error status.
+
+Test: a sandbox that hangs returns an error, and the gate stays closed.
+
 ### A02.5 Fixtures
 
 Under `tests/fixtures/`: one good output per output type, whose intent artifact leaves
@@ -186,12 +191,15 @@ without restructuring the tree. Test (fake model): the planner has no acting too
   Setting it opens Stage 7's path check.
 - **Executors** have an input schema that accepts only `ApprovedIntent`: the artifact
   and the work item name, never chat text. Transfer back is disabled.
+- **Every executor model call** carries only the approved intent from the conversation.
+  That includes the calls after a confirmation resumes it, where ADK 2.14.0 sends the
+  user's latest chat instead of the executor's input.
 - **Verified in ADK 2.14.0:** a resumed executor loses its injected input event, so the
   `intent_sha` check reads the args of the planner's latest call to the executor in
   `callback_context.session.events`.
 
-Tests (fake model): no executor runs before approval, and an executor's input carries
-no chat text.
+Tests (fake model): no executor runs before approval, an executor's input carries no chat
+text, and a resumed executor's request has the approved intent and no chat text.
 
 ### A03.4 After run_verify
 
@@ -205,13 +213,15 @@ no chat text.
   `tool_context.request_confirmation(hint=...)`. On approval, that call sets
   `state.acknowledged`, doesn't run the sandbox again, and doesn't count toward the cap.
   A rejection leaves `acknowledged` unset, so the reviewer is refused.
+- **A confirmation accepts only the findings it listed.** If the high findings are new or
+  changed when it is answered, they need a new confirmation.
 - **Any write to the work item clears the gate** and the acknowledgement. The reviewer
   runs only on a gate from a `run_verify` after the last write, so code changed after a
   `pass` or an acknowledgement is verified again. The run cap doesn't reset.
 
 Tests (fake model): the fix loop stops at `max_fix_iterations`, `acknowledge` needs
-confirmation both approved and rejected, and a write after a `pass` or an
-acknowledgement closes the gate.
+confirmation both approved and rejected, an old approval doesn't accept newer findings,
+and a write after a `pass` or an acknowledgement closes the gate.
 
 ### A03.5 The reviewer
 
@@ -233,8 +243,12 @@ reviewer must itself be a valid `output_schema` object, or the node fails with n
 reason. With `output_key`, the reviewer's reply is in state in its
 `after_agent_callback`, so the run record (`A03.6`) is written there.
 
-Tests (fake model): the reviewer's model differs from the executors', and the convention
-test fails for another sub-agent's model and for an unlisted reviewer.
+**Each review stands alone.** The last review is cleared from state before the reviewer
+runs, and an empty review is an error.
+
+Tests (fake model): the reviewer's model differs from the executors', an empty second
+review isn't recorded with the first one's verdict, and the convention test fails for
+another sub-agent's model and for an unlisted reviewer.
 
 ### A03.6 Run record and one work item
 
@@ -291,7 +305,8 @@ in `tests/governance/test_settings.py`.
 `.github/workflows/evals.yml`, through a proposal, is advisory. It runs nightly, and on
 PRs that change the agent's prompts, `governance/**`, `docs/output-specs/**` or
 `allowlists/models.yaml`. One job step lists every `kind: capability` rule when
-`models.yaml` changes. Don't call the model to test it.
+`models.yaml` changes. Its API key is the repo secret `EVALS_ANTHROPIC_API_KEY`, never the
+secret of another workflow. Don't call the model to test it.
 
 ### A04.4 Intent telemetry
 
@@ -340,11 +355,16 @@ evidence that exists. `governance/rules.yaml` is proposed as a copy in which onl
 file's controls with a `pass` result and owner check `none` are `active`. Nothing lowers
 a tier, removes a control or widens an allowlist beyond the agent's spec. DATA-001 ORR
 stays `deferred` until the user signs off `docs/records/security.md`.
-`check_activation.py` refuses to move a control back to `planned`.
+`check_activation.py` refuses to move a control back to `planned`, or to activate one
+while a test marked `xfail` names its rule.
+
+The proposal also holds `scripts/check_governance.py`, with a `REGISTRY` entry for each
+control it activates. Both land in one commit, because a unit test fails on either alone.
 
 **Acceptance criteria:**
 - [ ] The QUAL-001 test passes with the new areas.
-- [ ] `scripts/check_activation.py` passes on the proposed `rules.yaml`.
+- [ ] `scripts/check_proposal.sh <plan ID>` exits 0. It applies the committed proposal in
+      a clone, and runs every check there.
 - [ ] The extended profile check passes.
 
 **Ledger:** QUAL-001 with the new areas.
