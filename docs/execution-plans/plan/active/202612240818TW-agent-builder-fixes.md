@@ -115,7 +115,7 @@ Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
       14, 18). Tests cover the size limits, citations, the four requirements and the secret's name.
 - [x] **The pages:** `README.md`, `observability/README.md` and the plan template. Then remove the
       nine tracker rows.
-- [ ] **Run `check_proposal.sh 202612240818TW`** and the `verifier`. Paste both outputs in Proof.
+- [x] **Run `check_proposal.sh 202612240818TW`** and the `verifier`. Paste both outputs in Proof.
 - [ ] **Stop for the owner's review and apply** (Owner actions 1 and 2).
 - [ ] **After the apply:** remove the temporary markers in one commit that changes no
       assertion. Run the checks on the live files.
@@ -137,15 +137,29 @@ Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
 
 ## Proof
 
-To fill in as the work is done:
+Before the apply, on 2026-12-24, at commit `f466768`:
 
-- `check_proposal.sh` exits 0 on this plan's own proposal, and non-zero on a test proposal that
-  breaks a check.
-- `.githooks/check_trailers.sh main..build/run-202612231656` fails today. The proposed copy passes,
-  for all 23 commits.
-- `archive_build.py` archives a copy of the first run's telemetry in a temporary repo, and its
-  totals match the record: $26.05 over 312 requests.
-- The full checks pass, from the `verifier`.
+- **The proposal, tested as applied.** `scripts/check_proposal.sh 202612240818TW`:
+
+  ```text
+  Weakenings since main, for the owner to accept:
+  none
+  exit 0
+  ```
+
+  `test_check_proposal.py` shows it exits non-zero on a proposal that breaks a check.
+- **The full checks,** from the `verifier`: "All checks passed", exit 0 with no output. The
+  tests that need the proposal are skipped on the live files, and run in the clone above.
+- **Finding 1.** `.githooks/check_trailers.sh main..build/run-202612231656` refuses all 23
+  commits. The proposed copy passes them, with exit 0.
+- **The archive.** `test_archive_build.py` archives the first run's telemetry in a temporary
+  repo. Its README says $26.05 over 312 requests, as the record does. The new branch passes the
+  trailer, branch, scope and chain checks.
+- **This branch.** The trailer, scope and chain checks pass on `main..HEAD`. `check_branch.sh
+  --pr` fails until the apply, because a `governance/` branch must change a protected path.
+- **Not tested:** the export against the live telemetry stack (Owner action 4),
+  `archive_build.py` in the owner's terminal with the real gitleaks, and the skill's new steps
+  in a real build.
 
 ## Decisions
 
