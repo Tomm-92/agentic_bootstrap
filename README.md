@@ -116,7 +116,8 @@ Code sessions, with one step of yours in between.
 Start the telemetry stack first (`docker compose -f observability/compose.yaml up -d`),
 and start each session with the launcher instead of plain `claude`. Every build is
 measured, and the session gate blocks one started without the launcher. When a session
-exits, the launcher writes the run's report to `docs/records/builds/<run>.md`. See
+exits, the launcher exports the run's telemetry and a report to
+`output/build-telemetry/<run>/`, which git ignores. See
 [Telemetry from build sessions](observability/README.md#telemetry-from-build-sessions).
 
 **Design session.** At the repo root, run `scripts/build_session.sh design`, and type:
@@ -168,25 +169,35 @@ Do these yourself, on the `governance/agent-build-<name>` branch. The full list 
 "After the run" in `.claude/skills/agent-builder/SKILL.md`.
 
 1. **Review** `proposals/<ID>/` and `docs/records/governance_activation.md`.
-2. **Check and apply** the proposal, then commit it with the build report:
+2. **Check and apply** the proposal. `check_proposal.sh` applies it in a temporary clone,
+   runs every check there, and lists each control it weakens:
 
    ```bash
-   .venv/bin/python scripts/check_activation.py proposals/<ID>/governance/rules.yaml
+   scripts/check_proposal.sh <ID>
    cp -R proposals/<ID>/. . && rm -rf proposals/<ID>
    git add -A && git commit -m "Apply proposal <ID>" \
      -m "Governance: $(git rev-parse HEAD:governance)
    Plan: <ID>"
    ```
 
-   `git add -A` takes in `docs/records/builds/<run>.md`.
-
 3. **Decide on eval spending.** The evals workflow makes paid model calls nightly
-   and on matching pull requests. Add `ANTHROPIC_API_KEY` as a repo secret only if
+   and on matching pull requests. Add `EVALS_ANTHROPIC_API_KEY` as a repo secret only if
    you approve that cost.
 4. **Push, open a pull request and merge.**
 5. **Start a new session,** and rerun the tests.
 6. **Run the deferred checks** listed in the report, and mark each control
    `active` in `docs/records/governance_activation.md` once its check passes.
+
+**Archive the build** once you know whether you're keeping the agent. The export exists only
+on your computer until you do. On the agent's branch, run:
+
+```bash
+.venv/bin/python -m scripts.archive_build <run> <kept|discarded> "<reason>"
+```
+
+It commits the telemetry, the report and the agent's design documents to a `docs/build-<run>`
+branch from `main`, tags the agent's code `build/<run>`, and prints the push command. It needs
+`gitleaks`, and commits nothing if it finds personal details, prompt text or a secret.
 
 Before your first release, also sign off `docs/records/security.md`, as item 7 of
 "After the run" describes.

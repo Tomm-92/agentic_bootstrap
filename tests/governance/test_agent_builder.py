@@ -36,6 +36,17 @@ def test_every_citation_names_a_section():
   assert cited - sections() == set()
 
 
+def test_the_reviewer_can_only_read():
+  front = yaml.safe_load((PROJECT / '.claude/agents/reviewer.md').read_text().split('---\n')[1])
+  assert front['tools'] == 'Read, Grep, Glob'
+  assert front['maxTurns'] == 20
+
+
+def test_the_readme_names_the_evals_secret():
+  step = (PROJECT / 'README.md').read_text().split('**Decide on eval spending.**')[1]
+  assert '`EVALS_ANTHROPIC_API_KEY`' in step.split('4. ')[0]
+
+
 def test_only_the_owner_starts_the_skill():
   front = yaml.safe_load((SKILL / 'SKILL.md').read_text().split('---\n')[1])
   assert front['disable-model-invocation'] is True
