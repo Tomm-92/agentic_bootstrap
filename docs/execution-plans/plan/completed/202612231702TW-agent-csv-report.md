@@ -101,13 +101,13 @@ and updates its own ledger rows.
   - The QUAL-001 test passes with 12 areas.
   - `scripts/check_activation.py` passes on the proposed `rules.yaml`.
   - Every gap is in the right tracker.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass.
-- [ ] Final report. Move this plan to `completed/`.
+- [x] ruff, mypy, vulture, and the unit and governance tests pass.
+- [x] Final report. Move this plan to `completed/`.
 
 ## Next session
 
-- **Where it stands:** every build step is committed. `A05`'s verifier run, the final report
-  and the move to `completed/` are left for the build session's orchestrator.
+- **Where it stands:** the build is finished. Every step is committed and has passed the
+  verifier. What is left is the owner's.
 - **The owner applies** the final proposal, `proposals/202612231702TW/`: `rules.yaml` with
   five controls made `active` (SPEC-001's two, VER-001's two and REV-001's), `tools.yaml`
   without the dice/prime entries, `AGENTS.md`, `app/AGENTS.md`, the `adk-review` skill and
@@ -248,6 +248,15 @@ Each step adds the verifier's output here.
 - Not run: the eval gate, which is paid and needs Docker, and `promtool` on the new alert
   (owner batch).
 
+**`A05`,** 2026-12-24, the verifier on `3e6f7d0`:
+
+- `checks_on_stop.sh` with `force`, which runs ruff, vulture, mypy and `pytest`: exit 0, no
+  output.
+- `.venv/bin/python -m scripts.local_session "What is the status of demo?"`: exit 0. It
+  stopped at `approve_intent`'s confirmation, with the same arguments as for `skeleton`.
+- `scripts/check_activation.py` on the proposed `rules.yaml`, run by the orchestrator:
+  `The proposal passes.`
+
 ## Decisions
 
 1. `eval_runs` goes from 5 to 3. The owner's choice, from the purpose inputs.
@@ -315,9 +324,10 @@ Each step adds the verifier's output here.
 
 ## Owner actions
 
-1. Apply the first proposal in one commit, then start the build with
-   `scripts/build_session.sh build` and `/agent-builder build`.
-2. After the build, follow "After the run" in `.claude/skills/agent-builder/SKILL.md`.
+1. Done in `ac1d712`: apply the first proposal, then start the build.
+2. Exit the build session, then follow "After the run" in
+   `.claude/skills/agent-builder/SKILL.md`. Run the free sandbox tests in item 3 before
+   applying the final proposal (risk 8).
 3. **The owner batch,** in your terminal, in manual mode, with Docker running. The last two
    are paid and need `ANTHROPIC_API_KEY`: 1 session, then 15.
 
