@@ -590,6 +590,25 @@ def test_pre_push_checks_a_new_remote_branch(repo):
   assert 'Governance' in result.stderr
 
 
+@pytest.mark.xfail(
+  'ls-tree' not in (GITHOOKS / 'check_trailers.sh').read_text(),
+  strict=True,
+  reason="GOV-004: the plan is looked for in the working tree, not in the commit's own files",
+)
+def test_pre_push_finds_a_plan_the_checked_out_branch_lacks(repo):
+  on_branch(repo, 'governance/agent-build-x')
+  build = repo.git('rev-parse', 'HEAD')
+  repo.git('switch', '-q', 'main')
+  result = _push(repo, build, ZERO, 'refs/tags/build/run-1')
+  assert result.returncode == 0, result.stderr
+
+
+def test_pre_push_refuses_a_plan_missing_from_the_commit(repo):
+  repo.commit(trailers(repo))
+  build = repo.git('rev-parse', 'HEAD')
+  assert 'Plan' in _push(repo, build, ZERO).stderr
+
+
 def test_pre_push_skips_a_branch_deletion(repo):
   assert _push(repo, ZERO, repo.git('rev-parse', 'HEAD')).returncode == 0
 
