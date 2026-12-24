@@ -103,6 +103,8 @@ and updates its own ledger rows.
   - Every gap is in the right tracker.
 - [x] ruff, mypy, vulture, and the unit and governance tests pass.
 - [x] Final report. Move this plan to `completed/`.
+- [x] **Proposal fix** (reopened, decision 29): every check passes in a scratch clone with
+      the final proposal applied.
 
 ## Next session
 
@@ -110,15 +112,18 @@ and updates its own ledger rows.
   verifier. What is left is the owner's.
 - **The owner applies** the final proposal, `proposals/202612231702TW/`: `rules.yaml` with
   five controls made `active` (SPEC-001's two, VER-001's two and REV-001's), `tools.yaml`
-  without the dice/prime entries, `AGENTS.md`, `app/AGENTS.md`, the `adk-review` skill and
-  `evals.yml`. VER-001 is proven only on a mocked sandbox (risk 8), so run the sandbox tests
-  in Owner actions 3 first.
+  without the dice/prime entries, `AGENTS.md`, `app/AGENTS.md`, the `adk-review` skill,
+  `evals.yml` and `scripts/check_governance.py` (decision 30). VER-001 is proven only on a
+  mocked sandbox (risk 8), so run the sandbox tests in Owner actions 3 first.
 - **The new session** starts after that commit, with
   `scripts/build_session.sh build run-202612231656-post`. It reruns the real-tree tests:
   `.venv/bin/pytest -q`. Then the owner runs the rest of the owner batch.
 - **The build report:** exiting rewrites `docs/records/builds/run-202612231656.md`. It stays
   uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
   leaves it out.
+- **After this branch merges,** a follow-up plan on its own `governance/` branch fixes the
+  agent-builder. It starts from the last six rows of
+  `docs/bootstrapper_tech_debt_tracker.md`, each naming the file and section to change.
 
 ## Risks
 
@@ -257,6 +262,22 @@ Each step adds the verifier's output here.
 - `scripts/check_activation.py` on the proposed `rules.yaml`, run by the orchestrator:
   `The proposal passes.`
 
+**Proposal fix,** 2026-12-24, in scratch clones with the final proposal applied and committed:
+
+- Before the fix, `checks_on_stop.sh` with `force` exited 2:
+  `test_registry_covers_exactly_the_active_controls` failed, naming the five controls.
+- After it, the same checks pass, run in parallel parts. pytest: `234 passed`, `234 passed`
+  and `416 passed`, which are all 884 tests collected. ruff check: `All checks passed!`. ruff
+  format: `51 files already formatted`. mypy: `Success: no issues found in 51 source files`.
+  vulture and the `noqa` check: no output.
+- `check_governance.py`'s control checks report nothing missing, and no longer fail the five
+  runtime controls. Their four findings are only that the clone has no `core.hooksPath`,
+  which this repo has set.
+- In memory, with a scripted model: of two `run_verify` calls in one turn, the second still
+  asked the user to accept the first's high finding.
+- On this branch, the verifier: `checks_on_stop.sh` with `force`, exit 0, no output.
+  `check_activation.py`: `The proposal passes.`
+
 ## Decisions
 
 1. `eval_runs` goes from 5 to 3. The owner's choice, from the purpose inputs.
@@ -321,6 +342,13 @@ Each step adds the verifier's output here.
     agent.
 28. `A05`: injection resistance and sandbox isolation score 2, not 3, because their real-model
     and container tests haven't run. The eval pass rate scores 1.
+29. **Reopened on 2026-12-24,** with the owner's approval. A review in the
+    `run-202612231656-post` session found that applying the final proposal failed
+    `test_registry_covers_exactly_the_active_controls`.
+30. `scripts/check_governance.py` isn't protected, but its change is in the proposal. The
+    test needs its entries and the activations to match, so they must land in one commit.
+    The copy also looks for the two lines `skeleton` split the plugin's into, and for the
+    ask rule on the eval script.
 
 ## Owner actions
 
@@ -339,5 +367,6 @@ Each step adds the verifier's output here.
    .venv/bin/python -m scripts.eval_pass_rate
    ```
 
-4. Accept `eval_runs: 3` in `governance/reviewed_baseline.yaml` at your next
-   `/governance-check` review.
+4. At your next `/governance-check` review, accept these in
+   `governance/reviewed_baseline.yaml`: `eval_runs: 3`, and the nine tools this plan added
+   to `governance/tools.yaml`.

@@ -187,8 +187,9 @@ Do these yourself, on the `governance/agent-build-<name>` branch. The full list 
    `git add -A` takes in `docs/records/builds/<run>.md`.
 
 3. **Decide on eval spending.** The evals workflow makes paid model calls nightly
-   and on matching pull requests. Add `ANTHROPIC_API_KEY` as a repo secret only if
-   you approve that cost.
+   and on matching pull requests. Add `EVALS_ANTHROPIC_API_KEY` as a repo secret only
+   if you approve that cost. Don't use `ANTHROPIC_API_KEY`, which turns on the paid
+   `ai-review` instead.
 4. **Push, open a pull request and merge.**
 5. **Start a new session,** and rerun the tests.
 6. **Run the deferred checks** listed in the report, and mark each control
