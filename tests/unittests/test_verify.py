@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import pytest_asyncio
@@ -158,6 +159,11 @@ def test_an_ungrounded_number_is_critical(tmp_path, text):
   assert text not in finding['message']
 
 
+BRACKETS = pytest.mark.xfail(strict=True, reason='brackets hide a phone number')
+TRAILING = pytest.mark.xfail(strict=True, reason='digits after a card number hide it')
+FLOAT = pytest.mark.xfail(strict=True, reason="a numeric column's .0 hides a card number")
+
+
 @pytest.mark.parametrize(
   ('text', 'kinds'),
   [
@@ -169,6 +175,12 @@ def test_an_ungrounded_number_is_critical(tmp_path, text):
     ('Card 4111111111111111', ['card number']),
     ('Card 4111 1111 1111 1112', []),
     ('ID 5551234567', []),
+    pytest.param('Call (555) 123-4567', ['phone number'], marks=BRACKETS),
+    pytest.param('Call +1 (555) 123-4567', ['phone number'], marks=BRACKETS),
+    pytest.param('Card 4111 1111 1111 1111 123', ['card number'], marks=TRAILING),
+    pytest.param('Card 4111 1111 1111 1111 12/27', ['card number'], marks=TRAILING),
+    pytest.param('Min 4111111111111111.0', ['card number'], marks=FLOAT),
+    ('Mean 1234567890.0', []),
     ('Mean 2.9166666666666665 or 2.91666666666', []),
     ('On 2024-01-15', []),
   ],
@@ -289,7 +301,11 @@ def sandbox(monkeypatch, item):
       (item / 'verify').mkdir(exist_ok=True)
       (item / 'verify/verify_summary.json').write_text(result)
 
-  stand_in = SimpleNamespace(run=run, CalledProcessError=subprocess.CalledProcessError)
+  stand_in = SimpleNamespace(
+    run=run,
+    CalledProcessError=subprocess.CalledProcessError,
+    TimeoutExpired=subprocess.TimeoutExpired,
+  )
   monkeypatch.setattr(agent, 'subprocess', stand_in)
   return results
 
@@ -358,6 +374,18 @@ async def test_a_failed_sandbox_is_an_error_with_no_gate(
   assert state['verify_runs'] == 2
   spans = [s for s in telemetry[0].get_finished_spans() if s.name == 'execute_tool run_verify']
   assert spans[-1].attributes['failure.source'] == 'sandbox'
+
+
+@pytest.mark.xfail(strict=True, reason='run_verify waits for ever on a sandbox that hangs')
+def test_a_sandbox_that_hangs_is_an_error(item, monkeypatch):
+  def hang(command, **options):
+    raise subprocess.TimeoutExpired(command, options['timeout'])
+
+  monkeypatch.setattr(subprocess, 'run', hang)
+  state = {'work_item': item.name}
+  context: Any = SimpleNamespace(state=state)
+  assert agent.run_verify(context)['status'] == 'error'
+  assert state['verify_gate'] is None
 
 
 @pytest.mark.asyncio
@@ -435,6 +463,44 @@ async def test_rejected_high_findings_keep_the_gate_closed(fake_llm, sandbox, it
   assert not (await approved.state())['acknowledged']
   assert 'VER-001' in str(responses['reviewer_agent'])
   assert not (item / 'RUN_RECORD.md').exists()
+
+
+@pytest.mark.xfail(strict=True, reason='an old confirmation accepts findings it never showed')
+@pytest.mark.asyncio
+async def test_an_old_confirmation_does_not_accept_newer_findings(fake_llm, sandbox, approved):
+  await _ask_to_acknowledge(fake_llm, sandbox, approved)
+  old = approved.events
+  newer = {**HIGH, 'message': 'A phone number.'}
+  sandbox.append([newer])
+  fake_llm.script = [ANALYSE, WRITE]
+  await approved.say('Change it')
+  fake_llm.script = [VERIFY, VERIFY]
+  await approved.confirm()
+  assert 'A phone number.' in approved.confirmation().args['toolConfirmation']['hint']
+
+  approved.events = old
+  fake_llm.script = [say('Stopped.'), say('Done.')]
+  responses = await approved.confirm()
+  assert responses['run_verify']['status'] == 'error'
+  state = await approved.state()
+  assert state['acknowledged'] is False
+  assert state['pending_high'] == [newer]
+
+
+@pytest.mark.xfail(strict=True, reason="an empty review records the last review's verdict")
+@pytest.mark.asyncio
+async def test_an_empty_review_never_keeps_the_last_verdict(fake_llm, sandbox, item, approved):
+  sandbox += [[], []]
+  review = json.dumps({'verdict': 'accept', 'findings': ['Clear.']})
+  fake_llm.script = [ANALYSE, VERIFY, say('Ok.'), REVIEW, say(review), say('Done.')]
+  await approved.say('Go')
+  fake_llm.script = [ANALYSE, WRITE]
+  await approved.say('Change it')
+  fake_llm.script = [VERIFY, say('Ok.'), REVIEW, say(''), say('Done.')]
+  await approved.confirm()
+  record = (item / 'RUN_RECORD.md').read_text()
+  assert 'Verdict: `reject`' in record
+  assert 'Clear.' not in record
 
 
 @pytest.mark.asyncio

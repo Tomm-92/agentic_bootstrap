@@ -156,6 +156,35 @@ async def test_the_executor_sees_only_the_approved_intent(fake_llm, session):
   assert (await session.state())['analyst_reply'] == 'Analysed.'
 
 
+@pytest.mark.xfail(strict=True, reason='a resumed executor gets the chat, not the approved intent')
+@pytest.mark.asyncio
+async def test_a_resumed_executor_sees_only_the_approved_intent(fake_llm, session, monkeypatch):
+  monkeypatch.setattr(agent, 'INPUT', FIXTURES)
+  fake_llm.script = [PROPOSE, say('Shall I go ahead?')]
+  await session.say('Report on sample.csv')
+  fake_llm.script = [APPROVE]
+  await session.say(CHAT)
+  fake_llm.script = [
+    call('analyst_agent', request=REQUEST, work_item='w1'),
+    call('profile_csv'),
+    call('write_report', content='# Sample report'),
+  ]
+  await session.confirm()
+  # Confirming the write resumes the executor.
+  fake_llm.script = [say('Analysed.'), say('Done.')]
+  await session.confirm()
+  requests = [r for r in fake_llm.requests if 'profile_csv' in r.tools_dict]
+  assert len(requests) == 3
+  for request in requests:
+    [text] = [p.text for c in request.contents for p in c.parts if p.text]
+    assert json.loads(text) == {'request': REQUEST, 'work_item': 'w1'}
+  # It still sees what it has done.
+  assert [p.function_call.name for c in request.contents for p in c.parts if p.function_call] == [
+    'profile_csv',
+    'write_report',
+  ]
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
   'calls',

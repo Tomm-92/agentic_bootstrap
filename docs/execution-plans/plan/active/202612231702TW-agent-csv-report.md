@@ -106,6 +106,8 @@ and updates its own ledger rows.
 - [x] Final report. Move this plan to `completed/`.
 - [x] **Proposal fix** (reopened, decision 29): every check passes in a scratch clone with
       the final proposal applied.
+- [ ] **Code review fixes** (reopened, decision 33): each bug's test failed before its fix and
+      passes after it, and every check passes, with and without the final proposal applied.
 
 ## Next session
 
@@ -355,6 +357,14 @@ Each step adds the verifier's output here.
     auto mode the guard refused the free sandbox tests, so they stay in the owner batch.
 32. **`observability/README.md` joins `scope_paths`,** approved by the owner on 2026-12-24,
     and is brought up to date (risk 9). The plan was reopened for this too.
+33. **Reopened for a code review's fixes on 2026-12-24,** with the owner's approval. The build
+    had no code review. One run after it found six bugs, each reproduced or read in the code:
+    - A resumed executor got the user's chat, not the approved request (SPEC-001).
+    - An old confirmation accepted newer high findings it never showed (VER-001).
+    - An empty second review was recorded with the first one's verdict (EVID-001, REV-001).
+    - Phone numbers with brackets, and card numbers followed by more digits, weren't found.
+    - Card numbers from a numeric column, which end in `.0`, weren't found.
+    - `run_verify` had no time limit.
 
 ## Owner actions
 
