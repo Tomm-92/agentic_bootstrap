@@ -25,11 +25,11 @@ the report, raw telemetry, design documents, outcome and lessons.
 
 ## Order of work
 
-- [ ] Copy the prepared files from `output/build-archive/tree/`.
-- [ ] The totals in the record's "Method" match its telemetry.
-- [ ] No personal details or secrets: the search and gitleaks find nothing.
-- [ ] ruff, mypy, vulture, and the unit and governance tests pass.
-- [ ] Move this plan to `completed/`.
+- [x] Copy the prepared files from `output/build-archive/tree/`.
+- [x] The totals in the record's "Method" match its telemetry.
+- [x] No personal details or secrets: the search and gitleaks find nothing.
+- [x] ruff, mypy, vulture, and the unit and governance tests pass.
+- [x] Move this plan to `completed/`.
 
 ## Risks
 
@@ -39,6 +39,19 @@ the report, raw telemetry, design documents, outcome and lessons.
   branch is deleted.
 
 ## Proof
+
+All on 2026-12-24:
+
+- **Copy:** `diff -rq` finds no difference between the prepared and committed records. Each
+  file in `design/` has the same git hash as its original on tag `build/run-202612231656`.
+- **Totals:** the README's command prints `build 268 20.85` and `design 44 5.2`. The `-post`
+  exports total $12.71 over 123 requests.
+- **Personal details:** a search of the unpacked telemetry for the owner's name, email
+  address, home folder and account fields finds nothing. Every `prompt`, `prompt_text` and
+  `response` is `<REDACTED>`. The owner's name is in the draft intent and `design/spec.md`,
+  as in earlier intents on `main`.
+- **Secrets:** gitleaks, which also unpacked the `.gz` files, reports `no leaks found`.
+- **Checks:** ruff, vulture, mypy, and the unit and governance tests pass.
 
 ## Decisions
 
