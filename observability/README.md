@@ -180,8 +180,10 @@ design session with `scripts/build_session.sh design`, and the build session wit
   second argument to choose your own, such as `scripts/build_session.sh design baseline`;
 - refuses to start when the collector doesn't answer on `127.0.0.1:4318`. Pass
   `--no-collector` as the second argument to run a session unmeasured;
-- when a measured session exits, waits 10 seconds for the collector, writes the run's
-  report (see "The report" below), and exits with `claude`'s own status.
+- when a measured session exits, waits 10 seconds for the collector, exports the run's
+  telemetry and report (see "The export" below), and exits with `claude`'s own status;
+- at each start and exit, names every exported run that has no record on `main`, with the
+  command that archives it.
 
 It needs `curl` and `jq`. Starting it is a paid run, so agents may start it only in
 manual mode, after a permission prompt (COST-001).
@@ -217,15 +219,27 @@ use IDs, the tool, and the path relative to the repo (`<outside>` for a path out
 it). It records no content. The report joins these to Loki's `tool_result` events on
 `tool_use_id`, for the bytes each file returned.
 
-**The report.** `.venv/bin/python scripts/build_report.py <run>` writes
-`docs/records/builds/<run>.md`: cost and tokens by session and by phase, the 20 files
+**The export.** `.venv/bin/python scripts/build_report.py <run>` writes the run's data to the
+git-ignored `output/build-telemetry/<run>/`: Loki's events by UTC hour, Prometheus's samples,
+and the run's rows of `runs.jsonl`, `phases.jsonl` and `files.jsonl`. It reads Loki one hour
+at a time from the run's first launch, no further back than `retention_days`, and fetches an
+hour that reaches Loki's 5,000-event limit in halves. It never replaces an exported hour with
+an empty one. The launcher runs it on every measured exit, so the last exit leaves the whole
+run. If it fails, the launcher prints the command to run it again.
+
+**The report.** The same command builds `report.md` beside the data: cost and tokens by session and by phase, the 20 files
 with the most bytes read, the design milestones, your prompts and the permission prompts
-you answered, commits by phase, and tool failures. It reads Loki one hour at a time from
-the run's first launch, no further back than `retention_days`, and stops rather than
-report low figures if an hour reaches Loki's 5,000-event limit. It holds no prompt text,
-no session or agent IDs and no personal fields. The launcher runs it on every measured
-exit, so the last exit leaves the whole run; if it fails, the launcher prints the command
-to run it again. Commit the report with the final proposal.
+you answered, commits by phase, and tool failures. It holds no prompt text, no session or
+agent IDs and no personal fields.
+
+**The archive.** In your terminal, on the agent's branch, run
+`.venv/bin/python -m scripts.archive_build <run> <kept|discarded> "<reason>"`. It commits the
+export and the agent's design documents to `docs/records/builds/<run>/`, on a new
+`docs/build-<run>` branch from `main`, and tags the agent's code `build/<run>`. The data of
+sessions labelled `<run>-post` goes in too. It stops, and commits nothing, on a telemetry
+field that isn't in `scripts/telemetry_fields.txt`, prompt or reply text, your git name, email
+address or home folder, a secret, or more than 2 MB. A Claude Code upgrade can add a field:
+check that it holds no content, then add it to that file.
 
 `cost_usd` is Claude Code's estimate, not your bill. It is fine for comparing phases and
 runs. The run totals also come from Loki's events, because Prometheus's counters reset
