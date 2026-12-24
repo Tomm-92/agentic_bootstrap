@@ -5,6 +5,7 @@ session, agent or person."""
 import json
 import os
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -139,3 +140,59 @@ def test_fetch_stops_when_one_second_reaches_lokis_limit(monkeypatch):
   _loki(monkeypatch, [5, 5, 5])
   with pytest.raises(SystemExit, match='in one second'):
     build_report.fetch('r', 0, 3600 * build_report.SECOND)
+
+
+@pytest.fixture
+def stack(tmp_path, monkeypatch):
+  """A run launched two hours ago, with one event in each hour, and another run's records."""
+  now = datetime.now(UTC).replace(microsecond=0)
+  hours = [now - timedelta(hours=2), now - timedelta(hours=1)]
+  folder = tmp_path / 'output/build-telemetry'
+  folder.mkdir(parents=True)
+  (tmp_path / 'governance').mkdir()
+  (tmp_path / 'governance/thresholds.yaml').write_text('retention_days: 30  # days\n')
+  launches = [{'run': run, 'time': hours[0].isoformat()} for run in ('r', 'other')]
+  records = [{'session_id': 's', 'agent_id': 'a'}, {'session_id': 'other', 'agent_id': 'b'}]
+  for name, rows in {'runs': launches, 'phases': records, 'files': []}.items():
+    (folder / f'{name}.jsonl').write_text(''.join(f'{json.dumps(r)}\n' for r in rows))
+  events = [
+    event('api_request', f'{t:%Y-%m-%dT%H:%M:%SZ}', session_id='s', cost_usd='1.5') for t in hours
+  ]
+  answers = {
+    build_report.LOKI: list(zip([int(t.timestamp()) for t in hours], events, strict=True)),
+    build_report.PROMETHEUS: [{'metric': {'job': 'j'}, 'values': [[0, '1']]}],
+  }
+
+  def get(url, params):
+    if url == build_report.PROMETHEUS:
+      return answers[url]
+    return [
+      {'stream': stream, 'values': [['0', '']]}
+      for t, stream in answers[url]
+      if params['start'] <= t * build_report.SECOND < params['end']
+    ]
+
+  monkeypatch.chdir(tmp_path)
+  monkeypatch.setattr(build_report, '_get', get)
+  monkeypatch.setattr(build_report, 'commits', list)
+  return folder, answers
+
+
+def test_a_run_is_exported_with_only_its_own_records(stack):
+  folder, _ = stack
+  assert build_report.main('r') == Path('output/build-telemetry/r/report.md')
+  assert '| **All** | 2 | $3.00 |' in (folder / 'r/report.md').read_text()
+  assert len(list((folder / 'r').glob('loki-r-*.json.gz'))) == 2
+  assert (folder / 'r/prometheus-r.json.gz').exists()
+  assert [json.loads(row)['run'] for row in (folder / 'r/runs.jsonl').open()] == ['r']
+  assert [json.loads(row)['agent_id'] for row in (folder / 'r/phases.jsonl').open()] == ['a']
+
+
+def test_a_later_exit_keeps_the_hours_loki_has_lost(stack):
+  folder, answers = stack
+  build_report.main('r')
+  answers[build_report.LOKI] = answers[build_report.LOKI][1:]
+  answers[build_report.PROMETHEUS] = []
+  build_report.main('r')
+  assert '| **All** | 2 | $3.00 |' in (folder / 'r/report.md').read_text()
+  assert (folder / 'r/prometheus-r.json.gz').exists()

@@ -1,8 +1,10 @@
-"""Spec 202612230851TW: writes docs/records/builds/<run>.md, the durable report of one
-measured build run, from Loki's events, the phase and file records and the branch's
-commits. Usage: scripts/build_report.py <run>
+"""Specs 202612230851TW and 202612240818TW: exports one measured build run to the git-ignored
+output/build-telemetry/<run>/, and writes its report there. The export holds Loki's events,
+Prometheus's samples and the run's own rows of the local records. scripts/archive_build.py
+takes it to main. Usage: scripts/build_report.py <run>
 """
 
+import gzip
 import json
 import re
 import subprocess
@@ -13,11 +15,15 @@ import urllib.request
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 Row = dict[str, str]
+Result = dict[str, Any]  # one Loki stream or Prometheus series, with its values
 Commit = tuple[str, int, int, int]
 LOKI = 'http://127.0.0.1:3100/loki/api/v1/query_range'
+PROMETHEUS = 'http://127.0.0.1:9090/api/v1/query'
 LIMIT = 5000
+SECOND = 10**9
 TELEMETRY = Path('output/build-telemetry')
 MILESTONES = {
   'Intent': 'docs/execution-plans/intent/',
@@ -27,33 +33,74 @@ MILESTONES = {
 }
 
 
-def fetch(run: str, first_launch: datetime, retention_days: int, now: datetime) -> list[Row]:
-  """The run's Loki events, one hour at a time."""
-  query = f'{{service_name="claude-code"}} | build_run="{run}"'
-  hour = max(first_launch, now - timedelta(days=retention_days)).replace(
-    minute=0, second=0, microsecond=0
-  )
+def _get(url: str, params: dict[str, str | int]) -> list[Result]:
   # 127.0.0.1 is never behind a proxy, whatever the environment says.
   opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-  events: list[Row] = []
+  try:
+    with opener.open(f'{url}?{urllib.parse.urlencode(params)}', timeout=30) as response:
+      results: list[Result] = json.load(response)['data']['result']
+  except urllib.error.URLError as e:
+    raise SystemExit(f'No answer from {url}: {e.reason}') from e
+  return results
+
+
+def fetch(run: str, start: int, end: int) -> list[Result]:
+  """The run's Loki events between two times in nanoseconds, in halves if they are too many."""
+  query = f'{{service_name="claude-code"}} | build_run="{run}"'
+  limits: dict[str, str | int] = {'start': start, 'end': end, 'limit': LIMIT}
+  results = _get(LOKI, {'query': query, **limits, 'direction': 'forward'})
+  if sum(len(r['values']) for r in results) < LIMIT:
+    return results
+  if end - start <= SECOND:
+    raise SystemExit(f'Loki has {LIMIT} events or more in one second, so the export is short.')
+  middle = (start + end) // 2
+  return fetch(run, start, middle) + fetch(run, middle, end)
+
+
+def _write(path: Path, results: list[Result]) -> None:
+  """Writes results in the API's own shape. No results never replace an earlier export."""
+  if results:
+    text = json.dumps({'data': {'result': results}}, separators=(',', ':'))
+    path.write_bytes(gzip.compress(text.encode(), mtime=0))
+
+
+def export_events(run: str, folder: Path, start: datetime, now: datetime) -> None:
+  """One file for each UTC hour that has events."""
+  hour = start.replace(minute=0, second=0, microsecond=0)
   while hour < now:
-    start = int(hour.timestamp()) * 10**9
-    params = {'query': query, 'start': start, 'end': start + 3600 * 10**9 - 1}
-    url = f'{LOKI}?{urllib.parse.urlencode({**params, "limit": LIMIT, "direction": "forward"})}'
-    try:
-      with opener.open(url, timeout=30) as response:
-        results = json.load(response)['data']['result']
-    except urllib.error.URLError as e:
-      raise SystemExit(f'Loki did not answer on 127.0.0.1:3100: {e.reason}') from e
-    found = [r['stream'] for r in results for _ in r['values']]
-    if len(found) >= LIMIT:
-      raise SystemExit(
-        f'Loki returned its {LIMIT}-event limit for the hour from {hour:%H:00}, '
-        'so the report would be short. Export that hour in smaller pieces.'
-      )
-    events += found
+    first = int(hour.timestamp()) * SECOND
+    _write(
+      folder / f'loki-{run}-{hour:%Y%m%d-%H}.json.gz', fetch(run, first, first + 3600 * SECOND)
+    )
     hour += timedelta(hours=1)
-  return events
+
+
+def export_metrics(run: str, folder: Path, start: datetime, now: datetime) -> None:
+  hours = int((now - start).total_seconds() // 3600) + 1
+  query = f'{{__name__=~"claude_code_.*", build_run="{run}"}}[{hours}h]'
+  results = _get(PROMETHEUS, {'query': query, 'time': int(now.timestamp())})
+  _write(folder / f'prometheus-{run}.json.gz', results)
+
+
+def export_records(run: str, folder: Path, sessions: set[str]) -> None:
+  """The run's own rows of the three local records."""
+  for name in ('runs', 'phases', 'files'):
+    rows = [
+      row
+      for row in _jsonl(TELEMETRY / f'{name}.jsonl')
+      if row.get('run') == run or row.get('session_id') in sessions
+    ]
+    (folder / f'{name}.jsonl').write_text(''.join(f'{json.dumps(row)}\n' for row in rows))
+
+
+def load_events(folder: Path, run: str) -> list[Row]:
+  """Every exported event of the run, including hours that Loki no longer holds."""
+  return [
+    result['stream']
+    for path in sorted(folder.glob(f'loki-{run}-*.json.gz'))
+    for result in json.loads(gzip.decompress(path.read_bytes()))['data']['result']
+    for _ in result['values']
+  ]
 
 
 def commits() -> list[Commit]:
@@ -292,14 +339,21 @@ def main(run: str) -> Path:
     for line in thresholds.splitlines()
     if line.startswith('retention_days:')
   )
-  first = datetime.fromisoformat(min(launches))
-  events = fetch(run, first, days, datetime.now(UTC))
-  text = summarise(
-    run, events, _jsonl(TELEMETRY / 'phases.jsonl'), _jsonl(TELEMETRY / 'files.jsonl'), commits()
+  now = datetime.now(UTC)
+  start = max(datetime.fromisoformat(min(launches)), now - timedelta(days=days))
+  folder = TELEMETRY / run
+  folder.mkdir(parents=True, exist_ok=True)
+  export_events(run, folder, start, now)
+  events = load_events(folder, run)
+  export_records(run, folder, {e['session_id'] for e in events})
+  path = folder / 'report.md'
+  path.write_text(
+    summarise(
+      run, events, _jsonl(folder / 'phases.jsonl'), _jsonl(folder / 'files.jsonl'), commits()
+    )
   )
-  path = Path(f'docs/records/builds/{run}.md')
-  path.parent.mkdir(parents=True, exist_ok=True)
-  path.write_text(text)
+  # Last, so that a report exists even when only Prometheus is down.
+  export_metrics(run, folder, start, now)
   return path
 
 
