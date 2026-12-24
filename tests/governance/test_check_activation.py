@@ -3,7 +3,9 @@
 import copy
 from typing import Any
 
-from scripts.check_activation import activations, problems, read_ledger
+import pytest
+
+from scripts.check_activation import activations, problems, read_ledger, with_open_bugs
 
 CATALOGUE: list[dict[str, Any]] = [
   {
@@ -57,6 +59,27 @@ def test_an_unproven_activation_fails():
 
 def test_an_open_owner_check_fails():
   assert 'owner check is open' in problems(CATALOGUE, _activate(2), LEDGER)[0]
+
+
+@pytest.mark.parametrize(
+  ('marker', 'open_bug'),
+  [
+    ("@pytest.mark.xfail(strict=True, reason='A-1: a bug')", True),
+    ("@pytest.mark.xfail(f(1), strict=True, reason='B-2, A-1: a bug')", True),
+    ("BUG = pytest.mark.xfail(strict=True, reason='A-1: a bug')", True),
+    ("@pytest.mark.xfail(strict=True, reason='a bug that names no rule')", False),
+    ("@pytest.mark.xfail(strict=True, reason='B-2: another rule')", False),
+  ],
+)
+def test_an_open_bug_against_the_rule_blocks_its_activation(tmp_path, marker, open_bug):
+  (tmp_path / 'unittests').mkdir()
+  (tmp_path / 'unittests/test_x.py').write_text(
+    f'{marker}\ndef test_x(): ...\n' if marker[0] == '@' else marker
+  )
+  found = problems(CATALOGUE, _activate(0), with_open_bugs(LEDGER, tmp_path))
+  assert bool(found) is open_bug
+  if open_bug:
+    assert 'test_x.py reproduces an open bug' in found[0]
 
 
 def test_a_rule_field_change_fails():

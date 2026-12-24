@@ -3,6 +3,8 @@
 With `--since <base rules.yaml>`, as CI runs it, only the activations are checked.
 """
 
+import ast
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -11,12 +13,39 @@ import yaml
 
 Rule = dict[str, Any]
 Ledger = dict[tuple[str, str], tuple[str, str]]
+# A reproduced bug's xfail reason starts with the rules it breaks: 'VER-001, SPEC-001: <bug>'.
+RULES_BROKEN = re.compile(r'([A-Z]+-\d+(?:, [A-Z]+-\d+)*): ')
 
 
 def read_ledger(text: str) -> Ledger:
   """Maps (rule, control) to (result, owner check)."""
   rows = [line.strip('| ').split(' | ') for line in text.splitlines() if line.startswith('| ')]
   return {(row[0], row[1]): (row[4], row[5]) for row in rows[2:]}
+
+
+def _xfail_reasons(source: str) -> list[str]:
+  return [
+    str(keyword.value.value)
+    for node in ast.walk(ast.parse(source))
+    if isinstance(node, ast.Call) and getattr(node.func, 'attr', '') == 'xfail'
+    for keyword in node.keywords
+    if keyword.arg == 'reason' and isinstance(keyword.value, ast.Constant)
+  ]
+
+
+def with_open_bugs(ledger: Ledger, tests: Path) -> Ledger:
+  """The ledger, with every result failed for a rule that a test marked xfail names."""
+  bugs = {
+    rule: path.name
+    for path in sorted(tests.rglob('test_*.py'))
+    for reason in _xfail_reasons(path.read_text())
+    if (broken := RULES_BROKEN.match(reason))
+    for rule in broken[1].split(', ')
+  }
+  return {
+    key: (f'failed: {bugs[key[0]]} reproduces an open bug', check) if key[0] in bugs else (r, check)
+    for key, (r, check) in ledger.items()
+  }
 
 
 def proven(rule_id: str, control: dict[str, str], ledger: Ledger) -> str | None:
@@ -95,7 +124,9 @@ def activations(current: list[Rule], proposed: list[Rule], ledger: Ledger) -> li
 if __name__ == '__main__':
   repo = Path(__file__).parent.parent
   rules = repo / 'governance/rules.yaml'
-  ledger = read_ledger((repo / 'docs/records/governance_activation.md').read_text())
+  ledger = with_open_bugs(
+    read_ledger((repo / 'docs/records/governance_activation.md').read_text()), repo / 'tests'
+  )
   if sys.argv[1] == '--since':
     # CI: the base commit's catalogue against the working tree's.
     current, proposed, check = Path(sys.argv[2]), rules, activations

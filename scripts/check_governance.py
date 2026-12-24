@@ -19,7 +19,7 @@ from typing import Any, NamedTuple
 
 import yaml
 
-from scripts.check_activation import proven, read_ledger
+from scripts.check_activation import proven, read_ledger, with_open_bugs
 
 Rule = dict[str, Any]
 Key = tuple[str, str]  # (rule ID, control by), as the ledger keys controls
@@ -583,7 +583,8 @@ def evidence(
 ) -> tuple[list[Finding], list[CantCheck]]:
   """Each active control's ledger row, cited paths and cited tests."""
   text = tree.read(LEDGER)
-  ledger, cells = read_ledger(text), evidence_cells(text)
+  ledger = with_open_bugs(read_ledger(text), tree.root / 'tests')
+  cells = evidence_cells(text)
   found: list[Finding] = []
   tests: dict[str, Key] = {}
   for rule, control in _active(rules):

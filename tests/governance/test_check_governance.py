@@ -564,6 +564,19 @@ def test_an_integration_test_is_cant_check_with_a_reason(tmp_path, monkeypatch):
   assert '-m integration tests/test_a.py::test_paid' in cant[0].settle
 
 
+def test_an_open_bug_fails_the_evidence_of_an_active_control(tmp_path):
+  tree = _tree(
+    tmp_path,
+    **{
+      cg.LEDGER: '| a |\n| - |\n| R-1 | hook | S04 | checked by hand | pass | none |\n',
+      'tests/test_a.py': "pytest.mark.xfail(strict=True, reason='R-1: a bug')\n",
+    },
+  )
+  Repo(tmp_path)
+  found, _ = cg.evidence(tree, [RULE], {('R-1', 'instruction')})
+  assert ['test_a.py reproduces an open bug' in f.message for f in found] == [True]
+
+
 def test_a_control_with_no_ledger_row_fails_unless_the_doc_made_it_active(tmp_path):
   tree = _tree(tmp_path, **{cg.LEDGER: '| a |\n| - |\n'})
   found, _ = cg.evidence(tree, [RULE], {('R-1', 'instruction')})
