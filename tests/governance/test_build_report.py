@@ -2,12 +2,9 @@
 exports, joins the file records on tool_use_id, stops at Loki's limit, and names no
 session, agent or person."""
 
-import io
 import json
 import os
 import subprocess
-import urllib.request
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -120,12 +117,25 @@ def test_commits_are_grouped_by_their_phase_trailer(tmp_path, monkeypatch):
   assert '| A02 | 2 | 2 | 4 | 0 |' in build_report.summarise('r', [], [], [], found)
 
 
-def test_fetch_stops_at_lokis_limit(monkeypatch):
-  def opener(_):
-    full = {'data': {'result': [{'stream': {}, 'values': [['0', '']] * build_report.LIMIT}]}}
-    return type('Opener', (), {'open': lambda *_, **__: io.BytesIO(json.dumps(full).encode())})
+def _loki(monkeypatch, times):
+  """A Loki that holds one event at each time, in seconds, and returns at most LIMIT of them."""
+  monkeypatch.setattr(build_report, 'LIMIT', 3)
 
-  monkeypatch.setattr(urllib.request, 'build_opener', opener)
-  start = datetime(2026, 12, 11, 16, 30, tzinfo=UTC)
-  with pytest.raises(SystemExit, match='limit for the hour from 16:00'):
-    build_report.fetch('r', start, 30, datetime(2026, 12, 11, 18, tzinfo=UTC))
+  def get(_, params):
+    found = [t for t in times if params['start'] <= t * build_report.SECOND < params['end']]
+    return [{'stream': {'t': t}, 'values': [['0', '']]} for t in found[: params['limit']]]
+
+  monkeypatch.setattr(build_report, '_get', get)
+
+
+def test_an_hour_over_lokis_limit_is_fetched_in_halves(monkeypatch):
+  times = [1, 2, 3, 4, 1800, 3000, 3599]
+  _loki(monkeypatch, times)
+  found = build_report.fetch('r', 0, 3600 * build_report.SECOND)
+  assert [r['stream']['t'] for r in found] == times
+
+
+def test_fetch_stops_when_one_second_reaches_lokis_limit(monkeypatch):
+  _loki(monkeypatch, [5, 5, 5])
+  with pytest.raises(SystemExit, match='in one second'):
+    build_report.fetch('r', 0, 3600 * build_report.SECOND)
