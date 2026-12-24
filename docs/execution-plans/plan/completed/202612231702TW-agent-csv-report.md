@@ -14,6 +14,7 @@ scope_paths:
   - docs/records/governance_activation.md
   - docs/records/quality_score.md
   - docs/records/security.md
+  - observability/README.md
   - observability/alerts.yaml
   - scripts/eval_pass_rate.py
   - scripts/local_session.py
@@ -122,7 +123,7 @@ and updates its own ledger rows.
   uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
   leaves it out.
 - **After this branch merges,** a follow-up plan on its own `governance/` branch fixes the
-  agent-builder and the paid-command guard. It starts from the last seven rows of
+  agent-builder and the paid-command guard. It starts from the last eight rows of
   `docs/bootstrapper_tech_debt_tracker.md`, each naming the file and section to change.
 
 ## Risks
@@ -152,7 +153,8 @@ and updates its own ledger rows.
    that `A02` and `A04` will add `sandbox` and the work-item attributes, and it doesn't list
    the `governance.verify.runs` metric or the `FirstPassVerifyRateDrop` alert. The owner was
    asked on 2026-12-24 whether to add it to `scope_paths`, and hasn't answered, so `A05`
-   gave it a bootstrapper tech-debt row and didn't edit it.
+   gave it a bootstrapper tech-debt row and didn't edit it. Resolved the same day (decision
+   32).
 10. **The new alert misses the first count of each process.** Prometheus's `increase()` doesn't
     count a new series' first sample, so runs from one-session processes, such as
     `scripts/local_session.py`, may never reach the alert's 10. The existing counter alerts
@@ -351,6 +353,8 @@ Each step adds the verifier's output here.
     ask rule on the eval script.
 31. **Reopened again on 2026-12-24,** at the owner's request, only to add a tracker row. In
     auto mode the guard refused the free sandbox tests, so they stay in the owner batch.
+32. **`observability/README.md` joins `scope_paths`,** approved by the owner on 2026-12-24,
+    and is brought up to date (risk 9). The plan was reopened for this too.
 
 ## Owner actions
 

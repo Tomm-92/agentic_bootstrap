@@ -10,7 +10,9 @@ check them when it and they disagree:
 
 - [`ARCHITECTURE.md`](../ARCHITECTURE.md), "Telemetry invariants": the required span
   attributes (OBS-001)
-- [`app/governance.py`](../app/governance.py): `GovernancePlugin`, which sets them
+- [`app/governance.py`](../app/governance.py): `GovernancePlugin`, which sets them, except
+  the `sandbox` failure source, which `run_verify` sets in
+  [`app/agent.py`](../app/agent.py)
 - [`collector.yaml`](collector.yaml): where each signal goes (DATA-001)
 - [`alerts.yaml`](alerts.yaml): the alert rules
 
@@ -21,11 +23,17 @@ check them when it and they disagree:
 | Span | Carries | Lets you answer |
 | --- | --- | --- |
 | Every model and tool span | `session.id`, `user.id`, `governance.sha`, `guardrail.result` | Which session and user made this call, under which rules, and what the guardrail decided |
+| Every model and tool span, once a request is approved | `intent.sha`, `work_item`, `verify.gate`, `verify.findings.<severity>` | Which approved request and report this call was for, and whether the report had passed verification |
 | `governance.model_call` | `model.id`, `tokens.input`, `tokens.output`, `latency.ms` | Which model ran, what it cost in tokens and how long it took |
 | `execute_tool <name>` | `tool.name`, `tool.tier` | Which tool ran, and at what tier in `governance/tools.yaml` |
 
 `guardrail.result` is `allowed`, `denied`, `waiting` (a confirmation is pending),
 `confirmed` or `rejected` on tool spans, and `allowed` or `refused` on model spans.
+
+`verify.gate` is `pass`, `acknowledge`, `block` or `none`. There is one
+`verify.findings.<severity>` count for each severity in `governance/thresholds.yaml`. Both
+hold the report's state when the call starts, so `run_verify`'s result shows from the next
+span. Before a verify and after a write, the gate is `none` and the counts are 0.
 
 On an error, a span also carries `failure.source`, so a failure is attributed rather
 than guessed at:
@@ -36,15 +44,14 @@ than guessed at:
 | `harness` | The model's response had no token count |
 | `tool` | The tool raised an error |
 | `policy` | A tool was denied, or the session was over its token budget |
-
-Phase A02 adds `sandbox`, and phase A04 adds the work-item attributes `intent.sha`,
-`work_item` and `verify.gate`.
+| `sandbox` | `run_verify` got no gate, because `scripts/verify.sh` failed or left no readable summary |
 
 ### Metrics (Prometheus)
 
 The collector sends metrics to Prometheus over OTLP, which renames them: dots become
 underscores and counters gain `_total`. So `governance.tool_calls.blocked` is queried as
-`governance_tool_calls_blocked_total`. `GovernancePlugin` emits all four.
+`governance_tool_calls_blocked_total`. `run_verify` emits `governance.verify.runs`, and
+`GovernancePlugin` emits the rest.
 
 | Metric | Lets you catch |
 | --- | --- |
@@ -52,6 +59,7 @@ underscores and counters gain `_total`. So `governance.tool_calls.blocked` is qu
 | `governance.confirmations` (`outcome`: asked, approved, rejected) | Whether confirmations still get read, or are approved on reflex |
 | `governance.budget_refusals` | Sessions stopped by `session_token_budget` |
 | `governance.session_tokens` (gauge, `session.id`) | Sessions heading for their budget |
+| `governance.verify.runs` (`gate`, `first_pass`) | How often a report passes on its first run. A run whose sandbox failed isn't counted |
 
 ### Alerts (Prometheus)
 
@@ -60,9 +68,14 @@ underscores and counters gain `_total`. So `governance.tool_calls.blocked` is qu
 | `BlockedToolCallsRising` | Blocked calls in the last hour more than doubled on the same hour yesterday, and are over 5 | The agent is trying something new that policy refuses |
 | `ApprovalRateNearTotal` | Over 95% of at least 20 confirmations in a day were approved | Consent fatigue: confirmations are no longer read |
 | `SessionTokenSpike` | A session has used over 150,000 tokens, 75% of `session_token_budget` | A run is looping or reading too much |
+| `FirstPassVerifyRateDrop` | The share of first verify runs that pass fell below 80% of the day before's, with at least 10 first runs in the day | A prompt, model or rule change made the reports worse |
 
 There is no Alertmanager, so alerts notify nobody. See them at
 <http://localhost:9090/alerts>.
+
+The alerts that count events miss the first count of each process, so sessions run one per
+process, such as with `scripts/local_session.py`, may never set them off
+([tech-debt tracker](../docs/bootstrapper_tech_debt_tracker.md)).
 
 ### Logs (Loki)
 
@@ -77,7 +90,7 @@ that emitted it.
    carry the variable.
 2. `GovernancePlugin` opens a `governance.model_call` span around each model call, adds
    attributes to ADK's `execute_tool` span on each tool call, and records the metrics
-   above. ADK emits the log events.
+   above, except the one `run_verify` records. ADK emits the log events.
 3. Everything goes over OTLP/HTTP to the collector on port 4318. The collector batches
    it and runs one pipeline per signal: traces to Tempo, metrics to Prometheus and logs
    to Loki. Its exporters must match `telemetry_exporters` in
