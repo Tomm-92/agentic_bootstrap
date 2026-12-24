@@ -14,10 +14,6 @@ ROOT = ROOT if ROOT.is_absolute() else PROJECT / ROOT
 SKILL = ROOT / '.claude/skills/agent-builder'
 REQUIREMENTS = ROOT / 'docs/bootstrap-implementation/agent_governance.md'
 CITATION = re.compile(r'\bA0[1-5]\.\d+\b')
-applied = pytest.mark.skipif(
-  not (SKILL / 'review.md').exists(),
-  reason='needs proposals/202612240818TW applied; remove this marker with the apply',
-)
 
 
 def section(name):
@@ -52,7 +48,6 @@ def test_the_reviewer_can_only_read():
   assert front['maxTurns'] == 20
 
 
-@applied
 @pytest.mark.parametrize(
   ('name', 'requirement', 'test'),
   [
@@ -68,14 +63,12 @@ def test_a_requirement_the_first_build_missed_is_there_with_its_test(name, requi
   assert test in ' '.join(tests.split())
 
 
-@applied
 def test_the_final_proposal_is_tested_as_applied():
   assert '`REGISTRY` entry' in section('A05.4')
   assert 'scripts/check_proposal.sh' in section('A05.4')
   assert 'scripts/check_proposal.sh' in (SKILL / 'SKILL.md').read_text().split('| `A05` |')[1]
 
 
-@applied
 def test_the_builder_names_the_evals_secret():
   after_the_run = (SKILL / 'SKILL.md').read_text().split('## After the run')[1]
   for text in (section('A04.3'), after_the_run):
@@ -97,7 +90,7 @@ def test_only_the_owner_starts_the_skill():
   [
     ('.claude/skills/agent-builder/SKILL.md', 300),
     ('.claude/skills/agent-builder/step.md', 60),
-    pytest.param('.claude/skills/agent-builder/review.md', 60, marks=applied),
+    ('.claude/skills/agent-builder/review.md', 60),
     ('docs/bootstrap-implementation/agent_governance.md', 380),
   ],
 )
