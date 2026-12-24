@@ -111,9 +111,9 @@ Each item is one commit or more, with the `Governance:` and `Plan:` trailers.
     chain checks.
 - [x] **The launcher's reminder** (20), at start and exit, with its tests.
 - [x] **`reviewer.md`,** with a test that its tools are exactly the three read-only ones.
-- [ ] **The requirements proposal** (11, 12, 14), then **the skill proposal** (1 to 5, 9, 10, 13,
+- [x] **The requirements proposal** (11, 12, 14), then **the skill proposal** (1 to 5, 9, 10, 13,
       14, 18). Tests cover the size limits, citations, the four requirements and the secret's name.
-- [ ] **The pages:** `README.md`, `observability/README.md` and the plan template. Then remove the
+- [x] **The pages:** `README.md`, `observability/README.md` and the plan template. Then remove the
       nine tracker rows.
 - [ ] **Run `check_proposal.sh 202612240818TW`** and the `verifier`. Paste both outputs in Proof.
 - [ ] **Stop for the owner's review and apply** (Owner actions 1 and 2).
@@ -159,6 +159,16 @@ To fill in as the work is done:
    offered on 2026-12-24 and not taken up, so it isn't in scope.
 3. **The report is built from the exported files, not a second Loki query.** So a relaunch can't
    produce a report that disagrees with the archive.
+
+4. **The final report points to the reviews' cost instead of stating it.** The session can't
+   read Loki, and the report is written only after it exits. So the skill's last lines tell
+   the owner to add up the `reviewer` rows in `output/build-telemetry/<run>/report.md`.
+5. **The agent's plan moves to `completed/` after the proposal's review, not in `A05`.** With
+   no active plan, the edit gate would refuse the review's fixes.
+6. **The requirements and skill proposals were written with the file tool.** On 2026-12-24 auto
+   mode refused a shell command that read the live page and wrote the copy. The owner then
+   approved writing the copies. The shell command was refused again, and the file tool wasn't.
+   Only `proposals/202612240818TW/` was written.
 
 ## Owner actions
 

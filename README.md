@@ -156,7 +156,9 @@ continues the design session's run, and type:
 It first checks that the design is complete and applied, and that the guardrails hold.
 Then it builds the agent in steps, each in its own fresh subagent: a skeleton, the
 verification sandbox, one slice per tool, the evals, then the quality and security
-records. It checks each step before starting the next. It asks you something only when
+records. It checks each step before starting the next, and a read-only `reviewer` subagent
+reads the step's code, then the whole branch and the final proposal. A bug it finds gets a
+failing test, then a fix. The reviews add about $9 to a build. It asks you something only when
 a step needs a file, a tier change or a paid call that the spec didn't cover. It never
 commits on `main` and never pushes. It ends with a report of what passed, what was
 deferred and what you need to do. **Then exit the session,** so the launcher writes the
