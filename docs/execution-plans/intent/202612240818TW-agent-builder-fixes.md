@@ -3,8 +3,8 @@
 Author: Claude Code, for Tom Wilkinson, from the rows of
 `docs/bootstrapper_tech_debt_tracker.md` that name plan 202612231702TW, or are dated
 2026-12-24
-Status: draft
-Accepted by: <owner>, <YYYY-MM-DD>
+Status: accepted
+Accepted by: Thomas Wilkinson, 2026-12-24
 
 ## Problem
 
