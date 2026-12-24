@@ -153,6 +153,27 @@ def test_an_unmeasured_exit_writes_no_report(repo):
   assert calls(repo) == ['claude']
 
 
+def test_each_start_and_exit_names_the_runs_with_no_record_on_main(repo):
+  for name in ('kept', 'lost', 'lost-post'):
+    exported = repo / 'output/build-telemetry' / name
+    exported.mkdir(parents=True)
+    (exported / 'report.md').touch()
+  record = repo / 'docs/records/builds/kept/README.md'
+  record.parent.mkdir(parents=True)
+  record.touch()
+  for command in (
+    ['init', '-q', '-b', 'main'],
+    ['add', 'docs'],
+    ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'm'],
+  ):
+    subprocess.run(['git', *command], cwd=repo, check=True)  # noqa: S603, S607 - fixed git commands in a temporary repo
+  archive = '-m scripts.archive_build'
+  measured = launch(repo, 'build', 'r1').stderr
+  assert re.findall(f'{archive} (\\S+)', measured) == ['lost', 'lost']
+  unmeasured = launch(repo, 'build', '--no-collector').stderr
+  assert re.findall(f'{archive} (\\S+)', unmeasured) == ['lost']
+
+
 @pytest.mark.parametrize('args', [(), ('deploy',)])
 def test_it_needs_a_session_kind(repo, args):
   result = launch(repo, *args)

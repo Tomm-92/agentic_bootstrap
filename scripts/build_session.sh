@@ -25,6 +25,19 @@ runs=output/build-telemetry/runs.jsonl
 unset OTEL_LOG_USER_PROMPTS OTEL_LOG_TOOL_DETAILS OTEL_LOG_TOOL_CONTENT \
   OTEL_LOG_ASSISTANT_RESPONSES OTEL_LOG_RAW_API_BODIES
 
+# Spec 202612240818TW: output/ is git-ignored, so name each exported run with no record on main.
+remind() {
+  local report exported
+  for report in output/build-telemetry/*/report.md; do
+    exported=$(basename "$(dirname "$report")")
+    [[ -f $report && $exported != *-post ]] || continue
+    git cat-file -e "main:docs/records/builds/$exported/README.md" 2>/dev/null && continue
+    echo "build_session: $exported has no record on main. When its build ends, run this on the agent's branch:" >&2
+    echo "  .venv/bin/python -m scripts.archive_build $exported <kept|discarded> \"<reason>\"" >&2
+  done
+}
+remind
+
 if [[ ${1:-} == --no-collector ]]; then
   shift
   export BUILD_TELEMETRY_RUN=none
@@ -66,4 +79,5 @@ claude "$@" || status=$?
 sleep 10 # The collector batches, so let the session's last events reach Loki.
 .venv/bin/python scripts/build_report.py "$run" ||
   echo "build_session: the report failed. Once Loki answers, run: .venv/bin/python scripts/build_report.py $run" >&2
+remind
 exit "$status"
