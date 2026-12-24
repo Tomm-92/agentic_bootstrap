@@ -129,7 +129,7 @@ def _table(headings: list[str], rows: list[list[str]], empty: str) -> str:
   return ''.join(f'| {" | ".join(line)} |\n' for line in lines)
 
 
-def _cost(events: list[Row]) -> str:
+def cost(events: list[Row]) -> str:
   return f'${sum(float(e["cost_usd"]) for e in events):.2f}'
 
 
@@ -153,7 +153,7 @@ def _by_session(requests: list[Row]) -> str:
     [
       name,
       str(len(group)),
-      _cost(group),
+      cost(group),
       _sum(group, 'input_tokens'),
       _sum(group, 'output_tokens'),
       _sum(group, 'cache_read_tokens'),
@@ -164,7 +164,7 @@ def _by_session(requests: list[Row]) -> str:
     ]
     for name, group in sorted(groups.items(), key=lambda g: min(e['event_timestamp'] for e in g[1]))
   ]
-  rows.append(['**All**', str(len(requests)), _cost(requests), *[''] * 7])
+  rows.append(['**All**', str(len(requests)), cost(requests), *[''] * 7])
   headings = [
     'Session',
     'Requests',
@@ -193,7 +193,7 @@ def _by_phase(requests: list[Row], phases: dict[str, Row]) -> str:
     agents = {e['agent_id'] for e in group if e.get('agent_id')}
     ms = sum(int(phases[a]['duration_ms']) for a in agents if a in phases)
     minutes = f'{ms / 60000:.1f}' if ms else '-'
-    rows.append([session, label, kind, str(len(agents)), str(len(group)), _cost(group), minutes])
+    rows.append([session, label, kind, str(len(agents)), str(len(group)), cost(group), minutes])
   headings = ['Session', 'Phase', 'Agent type', 'Subagents', 'Requests', 'Cost', 'Minutes']
   return _table(headings, rows, 'No API requests for this run.')
 
