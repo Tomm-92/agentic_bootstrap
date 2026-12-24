@@ -122,7 +122,7 @@ and updates its own ledger rows.
   uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
   leaves it out.
 - **After this branch merges,** a follow-up plan on its own `governance/` branch fixes the
-  agent-builder. It starts from the last six rows of
+  agent-builder and the paid-command guard. It starts from the last seven rows of
   `docs/bootstrapper_tech_debt_tracker.md`, each naming the file and section to change.
 
 ## Risks
@@ -349,6 +349,8 @@ Each step adds the verifier's output here.
     test needs its entries and the activations to match, so they must land in one commit.
     The copy also looks for the two lines `skeleton` split the plugin's into, and for the
     ask rule on the eval script.
+31. **Reopened again on 2026-12-24,** at the owner's request, only to add a tracker row. In
+    auto mode the guard refused the free sandbox tests, so they stay in the owner batch.
 
 ## Owner actions
 
