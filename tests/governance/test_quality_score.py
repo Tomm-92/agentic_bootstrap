@@ -23,7 +23,7 @@ def problems(text, docs):
 
 def test_every_score_above_one_has_existing_evidence():
   text = (RECORDS / 'quality_score.md').read_text()
-  assert len(re.findall(r'^\| [^|]+ \| \d \| ', text, re.M)) == 8
+  assert len(re.findall(r'^\| [^|]+ \| \d \| ', text, re.M)) == 12
   assert problems(text, RECORDS.resolve()) == []
 
 

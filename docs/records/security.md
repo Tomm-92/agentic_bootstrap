@@ -1,7 +1,6 @@
 # Security: operational readiness review
 
-The owner signs this checklist off before each release (DATA-001). Phase A05 adds the
-sandbox and output items.
+The owner signs this checklist off before each release (DATA-001).
 
 **Signed off by:** not yet signed. **Date:** not yet signed.
 
@@ -20,8 +19,29 @@ sandbox and output items.
 - [ ] ADK records prompts and responses in its spans by default, so traces in Tempo hold
       them. `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false` turns this off. The owner has
       decided this deliberately, and has turned it off for any backend outside this machine.
-- [ ] No secret reaches a session or trace. Gitleaks scans commits, and phase A02 adds
-      output scanning.
+- [ ] No secret reaches a session or trace. Gitleaks scans commits, and the sandbox's
+      `secrets` stage scans each work item. Nothing scans sessions or traces.
+
+## CSV files, reports and intent artifacts
+
+- [ ] CSV files are in `input/`. Reports, `stats.json`, intent artifacts, run records and
+      verification results are in `output/`. Git ignores both folders, and nothing expires
+      them, so the owner has decided how `retention_days` is met there.
+- [ ] Secrets and personal data in a CSV reach the model provider, the session log and the
+      traces before any verification stage runs, and stay in `stats.json`. The owner accepts
+      this, or keeps such files out of `input/`.
+- [ ] CSV content is untrusted input to the executor: column names and top values can carry
+      instructions. The executor gets only statistics and at most 5 values per column, each
+      cut to 40 characters, and the user confirms each write. A misleading report could
+      still pass. The owner accepts this.
+
+## Verification sandbox
+
+- [ ] The isolation evidence exists: `tests/integration/test_sandbox.py` passes with Docker.
+      It shows that the container has no network and sees no host variable.
+- [ ] Nobody gets interactive access to the sandbox. `scripts/verify.sh` passes no TTY or
+      Docker socket, and nothing in `app/` or `scripts/` calls `docker exec`.
+      `tests/unittests/test_verify.py` checks both.
 
 ## Approved services
 

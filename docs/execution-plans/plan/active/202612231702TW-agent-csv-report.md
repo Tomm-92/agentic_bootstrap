@@ -97,7 +97,7 @@ and updates its own ledger rows.
   - The extended span test, the output-root test and the judge tests pass.
   - `evals.yml` passes actionlint. Its paid step isn't run.
   - `deferred`: the eval gate (39), and `promtool` on the new alert.
-- [ ] **`A05`** (44 to 47)
+- [x] **`A05`** (44 to 47)
   - The QUAL-001 test passes with 12 areas.
   - `scripts/check_activation.py` passes on the proposed `rules.yaml`.
   - Every gap is in the right tracker.
@@ -106,14 +106,16 @@ and updates its own ledger rows.
 
 ## Next session
 
-- **Where it stands:** the owner resumed the build on 2026-12-24. Every step up to `A04` is
-  committed and has passed the verifier. All six tools exist. Only `A05` is left.
-- **The owner applies** nothing yet. `proposals/202612231702TW/` holds only part of the final
-  proposal, so it stays in place, although start check 4 expects no such folder. The first
-  proposal was applied in `ac1d712`.
-- **The new session** starts with `scripts/build_session.sh build` and
-  `/agent-builder build`, which continues run `run-202612231656`. It repeats the start checks
-  and the hook check, then begins at `A05`.
+- **Where it stands:** every build step is committed. `A05`'s verifier run, the final report
+  and the move to `completed/` are left for the build session's orchestrator.
+- **The owner applies** the final proposal, `proposals/202612231702TW/`: `rules.yaml` with
+  five controls made `active` (SPEC-001's two, VER-001's two and REV-001's), `tools.yaml`
+  without the dice/prime entries, `AGENTS.md`, `app/AGENTS.md`, the `adk-review` skill and
+  `evals.yml`. VER-001 is proven only on a mocked sandbox (risk 8), so run the sandbox tests
+  in Owner actions 3 first.
+- **The new session** starts after that commit, with
+  `scripts/build_session.sh build run-202612231656-post`. It reruns the real-tree tests:
+  `.venv/bin/pytest -q`. Then the owner runs the rest of the owner batch.
 - **The build report:** exiting rewrites `docs/records/builds/run-202612231656.md`. It stays
   uncommitted until the owner's final commit, so a step that uses `git add -A` (risk 3)
   leaves it out.
@@ -138,14 +140,14 @@ and updates its own ledger rows.
    the session goes over budget during the review, ADK reports a node error and
    `RUN_RECORD.md` isn't written (seen by the `A02` step in a throwaway test). Also,
    a report rewritten after its review keeps the old `RUN_RECORD.md` until the next review
-   replaces it (from reading the code). `A05` decides which tracker they belong in.
+   replaces it (from reading the code). Both are in the agent tracker.
 8. **VER-001 is `pass` on a mocked sandbox.** The final proposal may make it `active` before
    the container has run, so the owner should run the sandbox tests before applying it.
 9. **`observability/README.md` is out of date,** and no step's file list has it. It still says
    that `A02` and `A04` will add `sandbox` and the work-item attributes, and it doesn't list
    the `governance.verify.runs` metric or the `FirstPassVerifyRateDrop` alert. The owner was
    asked on 2026-12-24 whether to add it to `scope_paths`, and hasn't answered, so `A05`
-   gives it a tech-debt row and doesn't edit it.
+   gave it a bootstrapper tech-debt row and didn't edit it.
 10. **The new alert misses the first count of each process.** Prometheus's `increase()` doesn't
     count a new series' first sample, so runs from one-session processes, such as
     `scripts/local_session.py`, may never reach the alert's 10. The existing counter alerts
@@ -305,6 +307,11 @@ Each step adds the verifier's output here.
     failed sandbox isn't a first run. A span holds the gate from when its call started.
 26. `A04`: under `AGENT_OUTPUT_ROOT`, the `report_path` the tools return starts with that
     folder's name, not `output/`. Only the evals set it.
+27. `A05`: beyond the two tracker rows the spec names, risk 7 has a row in the agent tracker.
+    Risks 3, 9 and 10 have rows in the bootstrapper tracker, because they would exist with any
+    agent.
+28. `A05`: injection resistance and sandbox isolation score 2, not 3, because their real-model
+    and container tests haven't run. The eval pass rate scores 1.
 
 ## Owner actions
 
